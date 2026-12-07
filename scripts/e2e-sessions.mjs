@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const stateHome = mkdtempSync(join(tmpdir(), "ww-sess-state-"));
-process.env.WEIPING_WHALE_HOME = stateHome;
+const stateHome = mkdtempSync(join(tmpdir(), "eu-sess-state-"));
+process.env.EURYNOME_HOME = stateHome;
 
 const s = await import("../src/session.ts");
 

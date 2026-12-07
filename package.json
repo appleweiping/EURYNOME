@@ -1,12 +1,11 @@
 {
-  "name": "weiping-whale",
-  "version": "0.5.0",
-  "description": "A small terminal coding agent for DeepSeek models, written in TypeScript as a port of CodeWhale.",
+  "name": "eurynome",
+  "version": "1.0.0",
+  "description": "EURYNOME: Execution-Grounded Uncertainty-Regulated Yielding of Non-Overfitting Multi-Branch Edits for Autonomous Coding Agents.",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "weiping-whale": "./dist/index.js",
-    "wwhale": "./dist/index.js"
+    "eurynome": "./dist/index.js"
   },
   "scripts": {
     "build": "tsdown src/index.ts --format esm --out-dir dist --clean",
@@ -15,30 +14,32 @@
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
     "audit:prod": "npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org",
     "smoke:package": "node scripts/package-smoke.mjs",
-    "test": "npm run build && node scripts/e2e.mjs && node --import tsx scripts/e2e-snapshots.mjs && node --import tsx scripts/e2e-sessions.mjs && node --import tsx scripts/e2e-cost.mjs && node --import tsx scripts/e2e-compaction.mjs && node --import tsx scripts/e2e-prompt.mjs && node --import tsx scripts/e2e-repo-map.mjs && node --import tsx scripts/e2e-workspace-trust.mjs && node --import tsx scripts/e2e-sandbox.mjs && node --import tsx scripts/e2e-agent-tools.mjs && node --import tsx scripts/e2e-router.mjs && node --import tsx scripts/e2e-skills.mjs && node --import tsx scripts/e2e-subagent.mjs && node --import tsx scripts/e2e-vision.mjs && node --import tsx scripts/e2e-lsp.mjs && node --import tsx scripts/e2e-mcp.mjs && node --import tsx scripts/e2e-server.mjs && node scripts/e2e-agent-loop.mjs && npm run smoke:package",
+    "test:eurynome": "node --import tsx scripts/e2e-eurynome-core.mjs",
+    "test": "npm run build && npm run test:eurynome && node scripts/e2e.mjs && node --import tsx scripts/e2e-snapshots.mjs && node --import tsx scripts/e2e-sessions.mjs && node --import tsx scripts/e2e-cost.mjs && node --import tsx scripts/e2e-compaction.mjs && node --import tsx scripts/e2e-prompt.mjs && node --import tsx scripts/e2e-repo-map.mjs && node --import tsx scripts/e2e-workspace-trust.mjs && node --import tsx scripts/e2e-sandbox.mjs && node --import tsx scripts/e2e-agent-tools.mjs && node --import tsx scripts/e2e-router.mjs && node --import tsx scripts/e2e-skills.mjs && node --import tsx scripts/e2e-subagent.mjs && node --import tsx scripts/e2e-vision.mjs && node --import tsx scripts/e2e-lsp.mjs && node --import tsx scripts/e2e-mcp.mjs && node --import tsx scripts/e2e-server.mjs && node scripts/e2e-agent-loop.mjs && npm run smoke:package",
     "demo": "npm run build && node scripts/demo.mjs"
   },
   "tsdown": {
     "fixedExtension": false
   },
   "keywords": [
-    "deepseek",
+    "eurynome",
     "coding-agent",
-    "cli",
-    "terminal",
+    "automated-program-repair",
+    "counterfactual-search",
+    "test-carving",
+    "software-engineering",
     "mcp",
-    "typescript",
-    "codewhale"
+    "typescript"
   ],
   "author": "Weiping Yan",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/appleweiping/WEIPING_WHALE.git"
+    "url": "git+https://github.com/appleweiping/EURYNOME.git"
   },
-  "homepage": "https://github.com/appleweiping/WEIPING_WHALE#readme",
+  "homepage": "https://github.com/appleweiping/EURYNOME#readme",
   "bugs": {
-    "url": "https://github.com/appleweiping/WEIPING_WHALE/issues"
+    "url": "https://github.com/appleweiping/EURYNOME/issues"
   },
   "engines": {
     "node": ">=22.18.0"
@@ -47,6 +48,7 @@
     "dist/",
     "config.toml",
     "prompts/",
+    "demo/",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",

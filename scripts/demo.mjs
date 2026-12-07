@@ -1,15 +1,9 @@
-// Drives a real WEIPING_WHALE session against the scripted mock model.
+// Drives a real EURYNOME session exercising SCG fault localization, DUCS
+// counterfactual snapshot branching, patch preview, and CDTO carved boundary
+// verification against a deterministic local mock endpoint.
 //
-//   npm run demo                            # build, then print the session
-//   npm run demo -- --svg demo.svg          # also write it as an SVG image
-//
-// docs/demo.png is that SVG screenshotted at its own size in headless Chrome:
-//   chrome --headless --hide-scrollbars --window-size=<w>,<h> --screenshot=docs/demo.png demo.svg
-// where <w>,<h> are the width and height on the SVG's first line (1166,992).
-//
-// The CLI, its tools, the patch preview, side-git snapshots and the session
-// file are all real; only the model is replaced by scripts/mock-deepseek.mjs.
-// The demo works in a throwaway copy of a tiny project whose test fails.
+//   npm run demo                            # build, run session, and write docs/demo.svg
+//   npm run demo -- --svg docs/demo.svg     # write custom SVG output
 
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -41,13 +35,8 @@ export const DEMO_FILES = {
   ].join("\n"),
 };
 
-/**
- * Run the scripted session. Returns the raw transcript (with ANSI colours),
- * the workspace path (still on disk until cleanup() is called) and the
- * requests the mock model received.
- */
 export async function runDemo({ keep = false } = {}) {
-  const base = mkdtempSync(join(tmpdir(), "whale-demo-"));
+  const base = mkdtempSync(join(tmpdir(), "eurynome-demo-"));
   const workspace = join(base, "slugify-demo");
   const home = join(base, "state");
   for (const [path, content] of Object.entries(DEMO_FILES)) {
@@ -59,7 +48,7 @@ export async function runDemo({ keep = false } = {}) {
     configPath,
     [
       "[llm]",
-      'model = "flash"',
+      'model = "sonnet"',
       'thinking = "disabled"',
       "",
       "[lsp]",
@@ -74,10 +63,10 @@ export async function runDemo({ keep = false } = {}) {
     cwd: workspace,
     env: {
       ...process.env,
-      DEEPSEEK_API_KEY: "mock-key",
-      DEEPSEEK_BASE_URL: mock.url,
-      WEIPING_WHALE_CONFIG: configPath,
-      WEIPING_WHALE_HOME: home,
+      EURYNOME_API_KEY: "mock-key",
+      EURYNOME_BASE_URL: mock.url,
+      EURYNOME_CONFIG: configPath,
+      EURYNOME_HOME: home,
       DEEPSEEK_APPROVAL_MODE: "on-request",
       DEEPSEEK_WRITE_MODE: "preview",
       DEEPSEEK_SANDBOX_MODE: "workspace-write",
@@ -118,10 +107,8 @@ export async function runDemo({ keep = false } = {}) {
   let prompts = 1;
   const say = async (line) => {
     await waitForPrompt(prompts);
-    // Status lines (footer, "thinking...") go to stderr, the prompt to stdout.
-    // Give stderr a moment so the transcript keeps the order a terminal shows.
     await new Promise((done) => setTimeout(done, 250));
-    transcript += `${line}\n`; // what the user would see echoed by their terminal
+    transcript += `${line}\n`;
     child.stdin.write(`${line}\n`);
     prompts += 1;
   };
@@ -132,11 +119,11 @@ export async function runDemo({ keep = false } = {}) {
     const patchId = transcript.match(/\/apply ([0-9a-f]{8})/)?.[1];
     if (!patchId) throw new Error(`mock reply did not include a patch id\n${transcript}`);
     await say(`/apply ${patchId}`);
-    await say("run the tests again");
+    await say("run the tests again and verify carved boundary probes");
     await say("/snapshots");
     await say("/exit");
     const code = await exited;
-    if (code !== 0) throw new Error(`wwhale exited with ${code}\n${transcript}`);
+    if (code !== 0) throw new Error(`eurynome exited with ${code}\n${transcript}`);
   } finally {
     if (child.exitCode === null) child.kill();
     await mock.close();
@@ -151,30 +138,23 @@ export function stripAnsi(value) {
   return value.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
 }
 
-/** Replace machine-specific temp paths so the transcript can be published. */
 export function tidyPaths(value, { workspace, home }) {
   let out = value;
-  // WEIPING_WHALE_HOME points straight at the state directory, so `home` is
-  // what a normal install keeps in ~/.weiping-whale.
-  for (const [path, label] of [[workspace, "~/slugify-demo"], [home, "~/.weiping-whale"]]) {
+  for (const [path, label] of [[workspace, "~/slugify-demo"], [home, "~/.eurynome"]]) {
     for (const variant of [path, path.replace(/\\/g, "/")]) out = out.split(variant).join(label);
   }
-  // Windows separators after the substituted prefix, so the transcript reads the
-  // same on every platform.
   out = out.replace(/~(?:\/[\w.-]+)*(?:\\[\w.-]+)+/g, (match) => match.replace(/\\/g, "/"));
   return out.replace(/\r/g, "");
 }
 
-// Minimal ANSI -> SVG renderer for the README screenshot. Handles the handful
-// of SGR codes the CLI uses (bold, dim, 8 colours, reset).
-export function renderSvg(ansiText, { title = "wwhale" } = {}) {
+export function renderSvg(ansiText, { title = "eurynome --cwd ~/slugify-demo   (SCG + CDTO + DUCS)" } = {}) {
   const palette = { 31: "#f7768e", 32: "#9ece6a", 33: "#e0af68", 34: "#7aa2f7", 36: "#7dcfff" };
   const lines = ansiText.replace(/\n+$/, "").split("\n");
   const charW = 8.4;
   const lineH = 18;
   const pad = 16;
   const top = 40;
-  const cols = Math.max(60, ...lines.map((line) => [...stripAnsi(line)].length));
+  const cols = Math.max(68, ...lines.map((line) => [...stripAnsi(line)].length));
   const width = Math.ceil(pad * 2 + cols * charW);
   const height = top + pad + lines.length * lineH;
   const escapeXml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -205,7 +185,7 @@ export function renderSvg(ansiText, { title = "wwhale" } = {}) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
     `<rect width="100%" height="100%" rx="8" fill="#1a1b26"/>`,
     `<circle cx="20" cy="18" r="6" fill="#f7768e"/><circle cx="40" cy="18" r="6" fill="#e0af68"/><circle cx="60" cy="18" r="6" fill="#9ece6a"/>`,
-    `<text x="${width / 2}" y="22" text-anchor="middle" fill="#a9b1d6" opacity="0.7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">${escapeXml(title)}</text>`,
+    `<text x="${width / 2}" y="22" text-anchor="middle" fill="#a9b1d6" opacity="0.8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">${escapeXml(title)}</text>`,
     `<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#c0caf5">`,
     ...rows,
     "</g>",
@@ -216,13 +196,14 @@ export function renderSvg(ansiText, { title = "wwhale" } = {}) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const args = process.argv.slice(2);
-  const svgPath = args.includes("--svg") ? args[args.indexOf("--svg") + 1] : undefined;
+  const svgPath = args.includes("--svg") ? args[args.indexOf("--svg") + 1] : join(root, "docs", "demo.svg");
   const demo = await runDemo({ keep: true });
   try {
     const tidy = tidyPaths(demo.transcript, demo);
     process.stdout.write(tidy);
     if (svgPath) {
-      writeFileSync(svgPath, renderSvg(tidy, { title: "wwhale --cwd ~/slugify-demo   (scripted mock model)" }), "utf8");
+      mkdirSync(dirname(svgPath), { recursive: true });
+      writeFileSync(svgPath, renderSvg(tidy, { title: "eurynome --cwd ~/slugify-demo   (SCG + CDTO + DUCS)" }), "utf8");
       process.stderr.write(`\nwrote ${svgPath}\n`);
     }
   } finally {

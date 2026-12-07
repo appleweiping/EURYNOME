@@ -1,10 +1,9 @@
 /**
- * router.ts — "Fin" auto model/effort router for WEIPING_WHALE.
+ * router.ts — Lightweight per-turn reasoning-effort router for EURYNOME.
  *
- * Ported from CodeWhale's auto_reasoning design: a fast, zero-cost keyword
- * heuristic (NOT an extra LLM call) that picks a reasoning effort — and from it
- * a model preset — per turn, based on the latest user message. Multilingual
- * (English + CJK) keyword sets, defaulting to the high tier.
+ * A fast, zero-cost keyword heuristic (NOT an extra LLM call) that picks a
+ * reasoning effort — and from it a model preset — per turn, based on the latest
+ * user message. Multilingual (English + CJK) keyword sets, defaulting to high.
  *
  * Decision:
  *   - sub-agent context        -> low

@@ -51,6 +51,7 @@ export interface PromptZones {
   runtimeGuidance?: string;
   projectInstructions?: { source: string; content: string }[];
   repositoryMap?: string;
+  faultSlice?: string;
   skills?: string;
   memory?: string;
   handoff?: string;
@@ -72,6 +73,10 @@ export function assembleSystemPrompt(zones: PromptZones): string {
 
   if (zones.repositoryMap?.trim()) {
     parts.push(zones.repositoryMap.trim());
+  }
+
+  if (zones.faultSlice?.trim()) {
+    parts.push(zones.faultSlice.trim());
   }
 
   // Skills catalog (workspace-static): progressive disclosure, before memory.
@@ -105,7 +110,7 @@ function escapeAttr(s: string): string {
 
 /** Path to the per-workspace handoff relay. */
 export function handoffPath(workspace: string): string {
-  return join(workspace, ".weiping-whale", "handoff.md");
+  return join(workspace, ".eurynome", "handoff.md");
 }
 
 export function readHandoff(workspace: string): string | undefined {
@@ -132,7 +137,7 @@ export function writeHandoff(workspace: string, content: string): string {
 /** Discover project instruction files in the workspace (Local Law, Tier 4). */
 export function discoverProjectInstructions(workspace: string): { source: string; content: string }[] {
   const names = [
-    join(workspace, ".weiping-whale", "instructions.md"),
+    join(workspace, ".eurynome", "instructions.md"),
     join(workspace, "AGENTS.md"),
     join(workspace, "CLAUDE.md"),
   ];
@@ -165,12 +170,11 @@ function relativeName(workspace: string, p: string): string {
   return p.startsWith(workspace) ? p.slice(workspace.length).replace(/^[\\/]/, "") : p;
 }
 
-const FALLBACK_CONSTITUTION = `You are WEIPING_WHALE, a terminal-native coding agent.
+const FALLBACK_CONSTITUTION = `You are EURYNOME, an execution-grounded counterfactual coding agent.
 Act, do not merely describe acting. Never fabricate file contents or command
-output; report failures honestly. The user's current message outranks all but
-truth and safety. Use your tools to gather evidence before answering, and verify
-edits after making them. Mirror the user's language. Prefer prose and short lists
-over tables; reference files as path:line.`;
+output; report failures honestly. Ground localization in symbolic AST/CFG/DFG slices,
+verify patches via carved differential test witnesses (F->P + boundary probes + P->P),
+and maintain epistemic alignment between reasoning claims and observed code deltas.`;
 
 /** Test-only: clear the cached base prompt. */
 export function _resetConstitutionCache(): void {

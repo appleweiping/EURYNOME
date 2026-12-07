@@ -1,11 +1,10 @@
 /**
  * MCP stdio client backed by the official Model Context Protocol SDK.
  *
- * The previous hand-rolled JSON-RPC loop only understood a newline-delimited
- * subset of MCP. The SDK adds protocol negotiation, paginated tool discovery,
- * schema-aware results, request cancellation/timeouts, capped input buffers,
- * and predictable child-process shutdown while preserving the small adapter
- * that WEIPING_WHALE exposes to the agent runtime.
+ * The SDK adds protocol negotiation, paginated tool discovery, schema-aware
+ * results, request cancellation/timeouts, capped input buffers, and predictable
+ * child-process shutdown while preserving the adapter that EURYNOME exposes
+ * to the agent runtime.
  */
 import { Client, type Tool, type CallToolResult, type ContentBlock } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -65,7 +64,7 @@ export class MCPClient {
     // performs the probe on a disposable stdio sibling so legacy servers that
     // reject pre-initialize messages remain compatible.
     const client = new Client(
-      { name: "weiping-whale", version: VERSION },
+      { name: "eurynome", version: VERSION },
       {
         versionNegotiation: {
           mode: "auto",

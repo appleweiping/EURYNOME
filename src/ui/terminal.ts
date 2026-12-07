@@ -1,4 +1,4 @@
-﻿import { EventEmitter } from "events";
+import { EventEmitter } from "events";
 import * as readline from "readline";
 import { PassThrough } from "stream";
 import { VERSION } from "../runtime/version.js";
@@ -30,7 +30,7 @@ export function banner(runtime: RuntimeStatus, cwd: string, stats: BannerStats) 
   const w = Math.min(process.stdout.columns || 80, 60);
   const line = "─".repeat(w);
   console.log();
-  console.log(`  ${BLUE}${BOLD}WEIPING_WHALE${RESET}  ${DIM}v${VERSION}${RESET}`);
+  console.log(`  ${BLUE}${BOLD}EURYNOME${RESET}  ${DIM}v${VERSION}${RESET}`);
   console.log(`  ${DIM}${line}${RESET}`);
   console.log(`  ${DIM}model${RESET}     ${GREEN}${runtime.model}${RESET}`);
   console.log(`  ${DIM}thinking${RESET}   ${YELLOW}${formatThinking(runtime)}${RESET}`);
@@ -900,7 +900,7 @@ function truncateDisplay(value: string, width: number): string {
 }
 
 export function printAssistant(text: string) {
-  console.log(`\n${BOLD}WEIPING_WHALE${RESET}\n${text}\n`);
+  console.log(`\n${BOLD}EURYNOME${RESET}\n${text}\n`);
 }
 
 /** A subtle one-line cost/cache footer. color tints just the chip. */
@@ -932,11 +932,13 @@ export function printToolEnd(name: string, elapsedMs: number, error?: boolean) {
 
 export function printHelp() {
   console.log(`
-${BOLD}WEIPING_WHALE commands${RESET}
+${BOLD}EURYNOME commands${RESET}
   /help                Show this help
   /status              Show model, thinking, cwd, tools, safety, and MCP server counts
   /doctor              Run config, auth, safety, tool, and MCP diagnostics
-  /tools               List built-in and MCP tools
+  /tools               List built-in SCG/CDTO/DUCS and MCP tools
+  /branches [cmd]      Inspect or fork Counterfactual Snapshot DAG (DUCS) branches
+  /carve [symbols...]  Extract CDTO mock/boundary contracts from workspace tests
   /mcp <cmd>           MCP status or reconnect: status, reconnect
   /sessions [n]        List recent saved sessions
   /memory <cmd>        Save session summary to agentmemory: save, status
@@ -954,7 +956,7 @@ ${BOLD}WEIPING_WHALE commands${RESET}
   /apply <id>          Apply a pending file patch
   /reject <id>         Reject a pending file patch
   /models              List model presets and compatibility aliases
-  /model <name>        Switch model: pro, flash, chat, reasoner, or full model name
+  /model <name>        Switch model: sonnet, opus, gpt-sol, pro, flash, or full model name
   /thinking <mode>     Switch thinking: auto, on, off, high, max
   /clear               Clear the terminal
   /exit                Quit
@@ -971,16 +973,15 @@ ${BOLD}Line editing${RESET}
   Hold Shift with Left/Right/Home/End to select text; Backspace/Delete replaces one-by-one deletion with one-shot selection deletion.
   At the top or bottom visual row, Up/Down navigates command history.
 
-${BOLD}Non-interactive${RESET}
-  wwhale --models
-  wwhale --json --doctor
-  wwhale --session work1 -t "start a task"
-  wwhale --resume work1 -t "continue"
-  wwhale --cwd path/to/repo -t "inspect this project"
-  wwhale --cwd path/to/repo --trust-workspace --doctor
-  wwhale -t "summarize this repo"
-  wwhale --model pro --thinking on -t "review this PR"
-  wwhale --model flash --thinking off --doctor
+${BOLD}Non-interactive & Inspector${RESET}
+  eurynome --models
+  eurynome --json --doctor
+  eurynome --inspector
+  eurynome --session work1 -t "start a task"
+  eurynome --resume work1 -t "continue"
+  eurynome --cwd path/to/repo -t "inspect this project"
+  eurynome --cwd path/to/repo --trust-workspace --doctor
+  eurynome --model sonnet --thinking on -t "repair failing issue"
 `);
 }
 

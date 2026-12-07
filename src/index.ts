@@ -44,8 +44,12 @@ import "./tools/file-write.js";
 import "./tools/glob.js";
 import "./tools/snapshot-tool.js";
 import "./tools/subagent.js";
+import "./tools/eurynome-tools.js";
 import { SnapshotManager } from "./snapshot/manager.js";
 import { setActiveSnapshotManager } from "./tools/snapshot-tool.js";
+import { CounterfactualSnapshotDAG } from "./ducs/snapshot-dag.js";
+import { setActiveCounterfactualDag } from "./tools/eurynome-tools.js";
+import { extractMockAndBoundaryContracts } from "./cdto/test-carver.js";
 import { SubAgentManager, setActiveSubAgentManager } from "./tools/subagent.js";
 import { LspManager } from "./lsp/manager.js";
 import { setActiveLspManager } from "./lsp/active.js";
@@ -183,8 +187,8 @@ async function main() {
     process.exit(validateConfig(config).some((check) => check.level === "error") ? 1 : 0);
   }
 
-  if (!config.llm.api_key) {
-    printError("Error: DEEPSEEK_API_KEY not set. Set it in env or config.toml");
+  if (!config.llm.api_key && !args.includes("--inspector")) {
+    printError("Error: EURYNOME_API_KEY (or OPENAI_API_KEY / ANTHROPIC_API_KEY / DEEPSEEK_API_KEY) not set. Set it in env or config.toml");
     process.exit(1);
   }
 
@@ -194,7 +198,7 @@ async function main() {
     await mcpManager.connectAll(config.mcp_servers);
   }
 
-  const agent = new Agent(config, mcpManager);
+  const agent = new Agent(config, mcpManager, { initialFaultQuery: task ?? undefined });
   if (wantAutoRoute) agent.setAutoRoute(true);
   if ((wantLast || resumeFlag !== undefined) && !resumeSessionId) {
     printCliError(resumeError ?? "could not resolve session to resume", json);
@@ -219,6 +223,15 @@ async function main() {
   setActiveSnapshotManager(snapshotManager);
   if (!snapshotManager.isEnabled() && snapshotManager.reason() && !json) {
     printInfo(`Snapshots disabled: ${snapshotManager.reason()}`);
+  }
+
+  // Counterfactual Snapshot DAG (DUCS) for isolated multi-branch repair & Verified-State Pinning
+  const counterfactualDag = new CounterfactualSnapshotDAG(process.cwd(), {
+    retentionDays: config.snapshots?.retention_days,
+  });
+  if (config.eurynome?.enable_ducs !== false && counterfactualDag.isAvailable()) {
+    counterfactualDag.initBaseState("Base Workspace W_0");
+    setActiveCounterfactualDag(counterfactualDag);
   }
 
   // Sub-agent pool with a size cap: children are real Agent instances sharing config+MCP.
@@ -310,20 +323,28 @@ async function main() {
   banner(agent.getRuntime(), process.cwd(), stats());
   printInfo(formatSessionInfo(sessionId));
 
-  // Optional local HTTP/SSE control surface (off unless --serve). Localhost-only
-  // by default; requires a bearer token (auto-generated and printed once).
+  // Optional local HTTP/SSE control & Counterfactual DAG Inspector surface (--serve or --inspector).
   let apiHandle: RuntimeApiHandle | undefined;
-  if (args.includes("--serve")) {
-    // Route API turns through the SAME turnChain as the REPL so they serialize.
+  if (args.includes("--serve") || args.includes("--inspector")) {
     const runTurn = (message: string): Promise<string> => runAgentTurn(message, "api turn completed");
     try {
       const host = readFlag(args, "--host");
       const portStr = readFlag(args, "--port");
       apiHandle = await startRuntimeApi(
-        { agent, costTracker, runTurn },
-        { host, port: portStr ? Number(portStr) : undefined, token: process.env.WEIPING_WHALE_API_TOKEN },
+        {
+          agent,
+          costTracker,
+          runTurn,
+          getDagPayload: () => counterfactualDag.exportInspectorPayload(),
+        },
+        {
+          host,
+          port: portStr ? Number(portStr) : undefined,
+          token: process.env.EURYNOME_API_TOKEN,
+        },
       );
-      printInfo(`HTTP API listening on ${apiHandle.url}`);
+      printInfo(`EURYNOME HTTP API listening on ${apiHandle.url}`);
+      printInfo(`Counterfactual DAG Inspector: ${apiHandle.url}/inspector`);
       printInfo(`API token: ${apiHandle.token}  (send as: Authorization: Bearer <token>)`);
       if (host && host !== "127.0.0.1" && host !== "localhost") {
         printError(`WARNING: API bound to ${host} (non-localhost). Anyone who can reach this host + token can drive the agent.`);
@@ -344,6 +365,7 @@ async function main() {
     mcpManager,
     config,
     snapshotManager,
+    counterfactualDag,
     costTracker,
     persistSnapshot,
   };
@@ -590,7 +612,7 @@ async function runRuntimeSelfTest() {
     memoryUrl: process.env.AGENTMEMORY_URL,
     outbox: process.env.DEEPSEEK_MEMORY_OUTBOX_DIR,
   };
-  const workspace = mkdtempSync(join(tmpdir(), "weiping-whale-runtime-self-test-"));
+  const workspace = mkdtempSync(join(tmpdir(), "eurynome-runtime-self-test-"));
   try {
     process.chdir(workspace);
     process.env.DEEPSEEK_APPROVAL_MODE = "on-request";
@@ -696,6 +718,7 @@ interface CommandContext {
   mcpManager: MCPManager;
   config: Config;
   snapshotManager: SnapshotManager;
+  counterfactualDag: CounterfactualSnapshotDAG;
   costTracker: CostTracker;
   persistSnapshot: (
     status: "closed" | "interrupted" | "error" | "manual" | "completed",
@@ -736,8 +759,10 @@ const COMMAND_DEFS = [
   { name: "session", args: "", description: "save and show current session path", submit: true },
   { name: "compact", args: "[fast]", description: "summarize older context (model summary; 'fast' = offline heuristic)" },
   { name: "snapshots", args: "", description: "list workspace snapshots (side-git checkpoints)", submit: true },
+  { name: "branches", args: "[status|fork <name>]", description: "inspect or fork DUCS counterfactual snapshot branches", submit: true },
+  { name: "carve", args: "[symbols...]", description: "extract CDTO mock/boundary contracts from workspace tests", submit: true },
   { name: "cost", args: "", description: "show session token usage, cost, and cache-hit ratio", submit: true },
-  { name: "handoff", args: "[text]", description: "write a session relay to .weiping-whale/handoff.md (model-generated if no text)" },
+  { name: "handoff", args: "[text]", description: "write a session relay to .eurynome/handoff.md (model-generated if no text)" },
   { name: "skills", args: "<list|install>", description: "list discovered skills or install one from GitHub (owner/repo)" },
   { name: "restore", args: "<id>", description: "restore workspace files to a snapshot id" },
   { name: "undo", args: "", description: "undo the most recent workspace change via snapshots", submit: true },
@@ -748,8 +773,8 @@ const COMMAND_DEFS = [
   { name: "apply", args: "<id>", description: "apply a pending file patch" },
   { name: "reject", args: "<id>", description: "reject a pending file patch" },
   { name: "clear", args: "", description: "clear the terminal", submit: true },
-  { name: "exit", args: "", description: "quit WEIPING_WHALE", submit: true },
-  { name: "quit", args: "", description: "quit WEIPING_WHALE", submit: true },
+  { name: "exit", args: "", description: "quit EURYNOME", submit: true },
+  { name: "quit", args: "", description: "quit EURYNOME", submit: true },
   { name: "todo", args: "<add|done|start|remove|clear|list>", description: "manage persistent task list" },
   { name: "monitor", args: "<start|stop|logs|list>", description: "run and watch background processes" },
   { name: "mode", args: "<auto|plan|ask>", description: "set execution mode: auto (run freely), plan (think first), ask (confirm each edit)" },
@@ -948,6 +973,42 @@ async function handleCommand(input: string, context: CommandContext): Promise<bo
         const result = context.snapshotManager.undo();
         if (result.ok) printInfo(`Undid last change; restored snapshot ${result.restored?.slice(0, 12)}.`);
         else printError(`Undo failed: ${result.error}`);
+        return true;
+      }
+      case "branches": {
+        if (!context.counterfactualDag.isAvailable()) {
+          printInfo("Counterfactual Snapshot DAG unavailable in this workspace.");
+          return true;
+        }
+        const [sub, ...rest] = arg.split(/\s+/);
+        if (sub === "fork") {
+          const name = rest[0] || `hypothesis-${context.counterfactualDag.listBranches().length + 1}`;
+          const hyp = rest.slice(1).join(" ") || "counterfactual repair hypothesis";
+          const f = context.counterfactualDag.forkHypothesisBranch(name, hyp);
+          if (f.ok && f.branch) {
+            printInfo(`Forked counterfactual branch ${f.branch.branchId} (${f.branch.name}) at base W_0.`);
+          } else {
+            printError(`Fork failed: ${f.error}`);
+          }
+          return true;
+        }
+        const payload = context.counterfactualDag.exportInspectorPayload();
+        console.log(JSON.stringify(payload, null, 2));
+        return true;
+      }
+      case "carve": {
+        const syms = arg ? arg.split(/\s+/).filter(Boolean) : [];
+        const contracts = extractMockAndBoundaryContracts(process.cwd(), syms);
+        if (contracts.length === 0) {
+          console.log("No explicit mock/boundary contracts detected in workspace tests.");
+        } else {
+          console.log(
+            contracts
+              .slice(0, 20)
+              .map((c) => `[${c.kind}] ${c.testFile} -> ${c.targetSymbol}: ${c.stubbedCall}`)
+              .join("\n"),
+          );
+        }
         return true;
       }
       case "cost": {

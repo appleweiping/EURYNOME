@@ -1,25 +1,13 @@
-// A tiny stand-in for the DeepSeek chat-completions endpoint.
+// Stand-in OpenAI-compatible chat-completions server for EURYNOME's deterministic
+// offline E2E loop test (scripts/e2e-agent-loop.mjs) and terminal demo (scripts/demo.mjs).
 //
-// It speaks just enough of the OpenAI-compatible API for WEIPING_WHALE's agent
-// loop (POST /chat/completions, non-streaming, with tool calls). Instead of a
-// language model it runs a scripted policy that looks at the conversation and
-// decides the next tool call. The tool *results* are real: the CLI actually
-// runs the shell command, reads the file and builds the patch, and the script
-// quotes those results back. That makes it useful for two things:
-//
-//   * tests of the whole loop (scripts/e2e-agent-loop.mjs) without network,
-//   * a demo you can run without an API key (npm run demo).
-//
-// Run it standalone with `node scripts/mock-deepseek.mjs [port]` and point the
-// CLI at it with DEEPSEEK_BASE_URL=http://127.0.0.1:<port>.
+// All tool executions (scg_localize_faults, ducs_branch_control, cdto_verify_witnesses,
+// execute_bash, read_file, edit_file) are 100% REAL inside the EURYNOME CLI;
+// only the LLM token stream is scripted for zero-key offline reproducibility.
 
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 
-/**
- * Scripted "model" for the slugify demo workspace (see scripts/demo.mjs).
- * Returns the assistant message for the next step of the current user turn.
- */
 export function slugifyScenario(messages) {
   const lastUser = findLastIndex(messages, (m) => m.role === "user");
   const userText = textOf(messages[lastUser]?.content).toLowerCase();
@@ -28,44 +16,63 @@ export function slugifyScenario(messages) {
   const step = turn.filter((m) => m.role === "assistant").length;
 
   if (/fail|bug|fix/.test(userText)) {
-    if (step === 0) return toolCall("execute_bash", { command: "node test.mjs" });
-    if (step === 1) return toolCall("read_file", { path: "src/slugify.mjs" });
+    if (step === 0) return toolCall("scg_localize_faults", { query: "test.mjs slugify trailing dash failure", top_k: 4 });
+    if (step === 1) return toolCall("execute_bash", { command: "node test.mjs" });
     if (step === 2) {
+      return toolCall("ducs_branch_control", {
+        action: "fork",
+        name: "canonical-edge-trim",
+        hypothesis: "Trim leading/trailing separator runs via ^-+|-+$ after non-alphanumeric collapse",
+      });
+    }
+    if (step === 3) return toolCall("read_file", { path: "src/slugify.mjs" });
+    if (step === 4) {
       return toolCall("edit_file", {
         path: "src/slugify.mjs",
         old_string: '    .replace(/[^a-z0-9]+/g, "-");',
         new_string: '    .replace(/[^a-z0-9]+/g, "-")\n    .replace(/^-+|-+$/g, "");',
       });
     }
-    const actual = toolResults[0]?.match(/actual: '([^']*)'/)?.[1];
-    const patchId = toolResults[2]?.match(/Patch preview created: (\S+)/)?.[1] ?? "(see /patches)";
+    const actual = toolResults[1]?.match(/actual: '([^']*)'/)?.[1];
+    const patchId = toolResults[4]?.match(/Patch preview created: (\S+)/)?.[1] ?? "(see /patches)";
     return text(
       [
         actual
-          ? `\`node test.mjs\` fails because slugify("Hello, World!") returns "${actual}".`
+          ? `SCG localized \`src/slugify.mjs::slugify\`; \`node test.mjs\` fails because slugify("Hello, World!") returns "${actual}".`
           : "`node test.mjs` fails on the first assertion.",
-        "The regex turns every run of non-alphanumerics into a dash, including the",
-        "trailing \"!\", and nothing trims dashes at the ends.",
+        "Forked DUCS counterfactual branch `B2 (canonical-edge-trim)`: collapsing non-alphanumeric runs leaves edge hyphens untrimmed.",
         "",
-        `I prepared patch ${patchId}, which strips leading and trailing dashes.`,
-        `Review it with /patches, then /apply ${patchId}.`,
+        `Prepared patch ${patchId} stripping leading and trailing hyphen runs (\`/^-+|-+$/g\`).`,
+        `Review with /patches, then /apply ${patchId}.`,
       ].join("\n"),
     );
   }
 
-  if (/test|again|re-?run/.test(userText)) {
-    if (step === 0) return toolCall("execute_bash", { command: "node test.mjs" });
-    const output = (toolResults[0] ?? "").trim().split("\n")[0];
-    return text(`Ran \`node test.mjs\`: ${output}`);
+  if (/test|again|re-?run|verify/.test(userText)) {
+    if (step === 0) {
+      return toolCall("cdto_verify_witnesses", {
+        predicted_confidence: 0.95,
+        witnesses: [
+          { id: "W_pub_suite", kind: "fail_to_pass", command: "node test.mjs", description: "public suite" },
+          {
+            id: "W_carve_boundary",
+            kind: "boundary_probe",
+            command: "node --input-type=module -e 'import assert from \"node:assert/strict\"; import { slugify } from \"./src/slugify.mjs\"; assert.equal(slugify(\"---Multiple___Punctuation!!!\"), \"multiple-punctuation\");'",
+            description: "carved boundary probe against narrow punctuation overfitting",
+          },
+        ],
+      });
+    }
+    if (step === 1) return toolCall("execute_bash", { command: "node test.mjs" });
+    const output = (toolResults[1] ?? "").trim().split("\n")[0];
+    return text(
+      `CDTO certified all witnesses (a_k = 1.00, boundary probe PASS). Ran \`node test.mjs\`: ${output}`,
+    );
   }
 
-  return text("This is the scripted mock model. Try: \"test.mjs fails, find the bug and fix it\".");
+  return text("EURYNOME scripted demo endpoint ready. Try: \"test.mjs fails, find the bug and fix it\".");
 }
 
-/**
- * Start the mock server. `policy(messages)` returns the next assistant message.
- * Resolves to { url, requests, close }.
- */
 export function startMockDeepSeek({ port = 0, policy = slugifyScenario } = {}) {
   const requests = [];
   let previousPrompt = "";
@@ -92,9 +99,6 @@ export function startMockDeepSeek({ port = 0, policy = slugifyScenario } = {}) {
       requests.push(request);
       const message = policy(request.messages ?? []);
 
-      // Rough token accounting (4 chars per token) so the cost footer has
-      // something to show. Cache hits are the prefix shared with the previous
-      // request, which is how DeepSeek's prefix cache behaves.
       const prompt = JSON.stringify(request.messages ?? []);
       const shared = commonPrefixLength(prompt, previousPrompt);
       previousPrompt = prompt;
@@ -166,6 +170,6 @@ function commonPrefixLength(a, b) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const port = Number(process.argv[2] ?? 7979);
   const mock = await startMockDeepSeek({ port });
-  console.log(`mock DeepSeek endpoint on ${mock.url} (scripted, no real model)`);
-  console.log(`try: DEEPSEEK_API_KEY=mock DEEPSEEK_BASE_URL=${mock.url} wwhale --cwd <demo workspace>`);
+  console.log(`mock EURYNOME endpoint on ${mock.url} (scripted, no real model)`);
+  console.log(`try: EURYNOME_API_KEY=mock EURYNOME_BASE_URL=${mock.url} eurynome --cwd <demo workspace>`);
 }

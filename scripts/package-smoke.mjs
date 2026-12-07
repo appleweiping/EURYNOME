@@ -6,26 +6,26 @@ import { basename, join, resolve } from "node:path";
 
 const root = process.cwd();
 const npm = "npm";
-const temp = mkdtempSync(join(tmpdir(), "weiping-whale-package-smoke-"));
+const temp = mkdtempSync(join(tmpdir(), "eurynome-package-smoke-"));
 let tarballPath = "";
 
 try {
   const pack = spawn(npm, ["pack", "--json"], { cwd: root });
-  const jsonStart = pack.stdout.indexOf("[");
-  const entries = JSON.parse(pack.stdout.slice(jsonStart));
+  const parsed = JSON.parse(pack.stdout.slice(pack.stdout.search(/[\[{]/)));
+  const entries = Array.isArray(parsed) ? parsed : Object.values(parsed);
   assert.equal(entries.length, 1);
   tarballPath = resolve(root, entries[0].filename);
 
   spawn(npm, ["init", "-y"], { cwd: temp });
   spawn(npm, ["install", tarballPath, "--ignore-scripts"], { cwd: temp });
 
-  const configPath = join(temp, "deepseek-cli.toml");
+  const configPath = join(temp, "eurynome.toml");
   writeFileSync(
     configPath,
     [
       "[llm]",
       'model = "flash"',
-      'api_key_env = "DEEPSEEK_API_KEY"',
+      'api_key_env = "EURYNOME_API_KEY"',
       'base_url = "https://api.deepseek.com"',
       "",
       "[agent]",
@@ -37,32 +37,26 @@ try {
   );
 
   const installedManifest = JSON.parse(
-    readFileSync(join(temp, "node_modules", "weiping-whale", "package.json"), "utf8"),
+    readFileSync(join(temp, "node_modules", "eurynome", "package.json"), "utf8"),
   );
-  assert.equal(installedManifest.version, "0.5.0");
-
-  for (const name of ["weiping-whale", "wwhale"]) {
-    const bin = process.platform === "win32"
-      ? join(temp, "node_modules", ".bin", `${name}.cmd`)
-      : join(temp, "node_modules", ".bin", name);
-    const version = spawn(bin, ["--version"], { cwd: temp, shell: process.platform === "win32" });
-    assert.match(version.stdout, /0\.5\.0/);
-  }
+  assert.equal(installedManifest.version, "1.0.0");
 
   const bin = process.platform === "win32"
-    ? join(temp, "node_modules", ".bin", "wwhale.cmd")
-    : join(temp, "node_modules", ".bin", "wwhale");
+    ? join(temp, "node_modules", ".bin", "eurynome.cmd")
+    : join(temp, "node_modules", ".bin", "eurynome");
+  const version = spawn(bin, ["--version"], { cwd: temp, shell: process.platform === "win32" });
+  assert.match(version.stdout, /1\.0\.0/);
 
   const doctor = spawn(bin, ["--json", "--doctor"], {
     cwd: temp,
     shell: process.platform === "win32",
-    env: { ...process.env, DEEPSEEK_API_KEY: "test-key", DEEPSEEK_CONFIG: configPath },
+    env: { ...process.env, EURYNOME_API_KEY: "test-key", EURYNOME_CONFIG: configPath },
   });
   const payload = JSON.parse(doctor.stdout);
   assert.equal(payload.ok, true);
   assert.equal(payload.auth.api_key, "configured");
-  assert.equal(payload.auth.source, "env:DEEPSEEK_API_KEY");
-  assert.equal(payload.version, "0.5.0");
+  assert.equal(payload.auth.source, "env:EURYNOME_API_KEY");
+  assert.equal(payload.version, "1.0.0");
   assert.equal(payload.endpoint.host, "api.deepseek.com");
   assert.equal(payload.base_url, undefined);
 

@@ -237,10 +237,18 @@ export class DeepSeekClient {
         ? " The provider may be degraded; retry later."
         : "";
     const details = process.env.DEEPSEEK_DEBUG_ERRORS === "1" && parsed.message ? ` remote_message=${parsed.message}` : "";
-    return new Error(`DeepSeek API error HTTP_${status} remote_type=${parsed.type}${details}.${retryHint}`.trim());
+    return new Error(`LLM API error HTTP_${status} remote_type=${parsed.type}${details}.${retryHint}`.trim());
+  }
+
+  private isDeepSeekModel(): boolean {
+    return /^deepseek/i.test(this.model);
   }
 
   private applyThinkingParams(body: Record<string, any>) {
+    if (!this.isDeepSeekModel()) {
+      // Standard OpenAI / Claude OpenAI-compatible endpoints reject DeepSeek's custom `thinking` object.
+      return;
+    }
     const thinkingType = this.thinking === "auto" ? "enabled" : this.thinking;
     body.thinking = { type: thinkingType };
     if (thinkingType === "enabled") {
@@ -250,12 +258,13 @@ export class DeepSeekClient {
   }
 
   private serializeMessages(messages: Message[]): Message[] {
+    const isDs = this.isDeepSeekModel();
     return messages.map((message) => {
       const serialized: Message = { ...message };
-      if (this.thinking !== "disabled" && serialized.role === "assistant" && serialized.tool_calls?.length && serialized.reasoning_content == null) {
+      if (isDs && this.thinking !== "disabled" && serialized.role === "assistant" && serialized.tool_calls?.length && serialized.reasoning_content == null) {
         serialized.reasoning_content = "";
       }
-      if (serialized.reasoning_content == null || this.thinking === "disabled") {
+      if (!isDs || serialized.reasoning_content == null || this.thinking === "disabled") {
         delete serialized.reasoning_content;
       }
       return serialized;
@@ -268,13 +277,16 @@ function normalizeUsage(raw: any): Usage {
     return { prompt_tokens: 0, completion_tokens: 0 };
   }
   const usage: Usage = {
-    prompt_tokens: Number(raw.prompt_tokens) || 0,
-    completion_tokens: Number(raw.completion_tokens) || 0,
+    prompt_tokens: Number(raw.prompt_tokens ?? raw.input_tokens) || 0,
+    completion_tokens: Number(raw.completion_tokens ?? raw.output_tokens) || 0,
   };
   if (raw.prompt_cache_hit_tokens != null) usage.prompt_cache_hit_tokens = Number(raw.prompt_cache_hit_tokens) || 0;
   if (raw.prompt_cache_miss_tokens != null) usage.prompt_cache_miss_tokens = Number(raw.prompt_cache_miss_tokens) || 0;
-  // Some providers nest cache info under prompt_tokens_details.cached_tokens.
-  const cached = raw.prompt_tokens_details?.cached_tokens;
+  // OpenAI / Anthropic OpenAI-compatible cache fields
+  const cached =
+    raw.prompt_tokens_details?.cached_tokens ??
+    raw.cache_read_input_tokens ??
+    raw.input_tokens_details?.cached_tokens;
   if (usage.prompt_cache_hit_tokens == null && cached != null) {
     usage.prompt_cache_hit_tokens = Number(cached) || 0;
     usage.prompt_cache_miss_tokens = Math.max(0, usage.prompt_tokens - usage.prompt_cache_hit_tokens);

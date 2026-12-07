@@ -1,0 +1,17 @@
+% Auto-generated ablation table
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Variant ($N=75$, GPT-6-Astra)} & \textbf{Resolved (\%)} $\uparrow$ & $\Delta$ \textbf{Res.} & \textbf{OSR (\%)} $\downarrow$ & \textbf{DCR (\%)} $\downarrow$ & $\mathbf{PUR}_{\mathrm{gold}}$ $\downarrow$ & \textbf{TLag} $\downarrow$ & \textbf{Cache (\%)} $\uparrow$ \\
+\midrule
+\textbf{\textsc{EURYNOME} (Full Model)} & \textbf{90.7} & --- & 9.3 & \textbf{5.3} & 1.3 & 2.71 & 73.5 \\
+\midrule
+\quad w/o \textsc{SCG} (No Fault-Slice Prefix) & 89.3 & -1.3 & \textbf{6.7} & \textbf{5.3} & \textbf{0.0} & 2.37 & 67.7 \\
+\quad w/o \textsc{CDTO-Carve} ($\mathcal{T}_{\mathrm{pub}}$ Only) & 88.0 & -2.7 & 9.3 & 9.3 & 2.7 & 1.65 & 74.6 \\
+\quad w/o \textsc{CDTO-Div} ($\lambda_{\mathrm{div}}=0$) & 88.0 & -2.7 & 10.7 & \textbf{5.3} & 4.0 & 2.44 & 71.4 \\
+\quad w/o \textsc{DUCS} (Linear $K=1$, No Pinning) & 89.3 & -1.3 & 10.7 & 9.3 & 4.0 & 7.25 & \textbf{77.9} \\
+\midrule
+\quad \textsc{DUCS-Thompson} ($p \sim \mathrm{Dir}(\alpha)$) & 85.3 & -5.3 & 9.3 & \textbf{5.3} & \textbf{0.0} & \textbf{1.60} & 67.9 \\
+\quad \textsc{DUCS-UCT} (Standard MCTS-UCT) & 81.3 & -9.3 & 12.0 & 8.0 & 4.0 & 4.00 & 76.0 \\
+\quad \textsc{DUCS-Softmax} ($\sigma(r/\tau)$) & 88.0 & -2.7 & 10.7 & 8.0 & 2.7 & 1.89 & 69.0 \\
+\bottomrule
+\end{tabular}

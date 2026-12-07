@@ -21,7 +21,7 @@ export function workspaceTrustPath(): string {
  * central trust store. Parent-directory trust is deliberately not inferred.
  */
 export function isWorkspaceTrusted(workspace: string): boolean {
-  const override = process.env.WEIPING_WHALE_TRUST_WORKSPACE?.trim().toLowerCase();
+  const override = process.env.EURYNOME_TRUST_WORKSPACE?.trim().toLowerCase();
   if (TRUE_VALUES.has(override ?? "")) return true;
   if (FALSE_VALUES.has(override ?? "")) return false;
   const key = pathKey(canonicalWorkspace(workspace));

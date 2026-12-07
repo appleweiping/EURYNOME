@@ -2,3 +2,25 @@ node_modules/
 dist/
 *.tgz
 .env
+.eurynome/
+__pycache__/
+*.pyc
+
+# LaTeX build intermediates (keep compiled main.pdf & supplementary.pdf tracked)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.run.xml
+*-blx.bib
+papers/**/page-*.png
+papers/**/.aris/
+papers/**/*_AUDIT.json
+papers/**/KILL_ARGUMENT.json

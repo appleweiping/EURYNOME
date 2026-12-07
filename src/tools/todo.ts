@@ -1,5 +1,5 @@
 /**
- * todo.ts — Persistent todo list for WEIPING_WHALE
+ * todo.ts — Persistent todo list for EURYNOME
  *
  * Stores tasks in <state-root>/todos.json (see runtime/paths.ts)
  * Commands: /todo add <text> | /todo done <id> | /todo list | /todo clear | /todo remove <id>

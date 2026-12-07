@@ -1,0 +1,40 @@
+% papers/shared/algorithm_eurynome.tex — Shared Pseudocode for EURYNOME
+\begin{algorithm}[t]
+\caption{\textsc{EURYNOME}: Execution-Grounded Counterfactual Repair}
+\label{alg:eurynome}
+\scriptsize
+\begin{algorithmic}[1]
+\Require Base repo $W_0$, issue $q$, pinned public suite $t_{\mathrm{pub}}$, caps $(B_{\mathrm{turn}}, B_{\mathrm{tok}}) \in \mathbb{Z}_{\ge 0}^2$, $M_{\mathrm{out}} \in \mathbb{Z}_{\ge 1}$, width $K \in \mathbb{Z}_{\ge 1}$
+\Ensure Certified patch $\Delta W^{\star}$ (or highest-key latched non-empty fallback; $\varnothing$ if none)
+\State $\mathcal{G}_{\mathrm{repo}} \gets \textsc{BuildDependenceGraph}(W_0)$; $\; \mathcal{S}_{\mathrm{fault}} \gets \textsc{TopKSlice}(\mathcal{G}_{\mathrm{repo}}, q; \beta_1, \beta_2, \beta_3)$ \Comment{$0$ LLM calls}
+\State Pin prefix $P_0 \gets [P_{\mathrm{sys}}, \mathcal{S}_{\mathrm{fault}}(W_0, q), q]$; init mutable ledger $\mathcal{B} \gets [T_{\mathrm{used}}{=}0,\; \mathrm{Tok}_{\mathrm{net}}{=}0;\; B_{\mathrm{turn}}, B_{\mathrm{tok}}, M_{\mathrm{out}}]$
+\State Init $W_{1..K} \gets \textsc{Clone}(W_0)$, $\alpha \gets \alpha_0 \mathbf{1}$, $N \gets \mathbf{0}$, $\tau_{1..K} \gets [\,]$, append-only histories $H_{1..K} \gets [\,]$, $\text{fb}_{1..K} \gets \varnothing$, $\mathcal{H}_{\mathrm{elig}} \gets [\,]$, $\mathcal{L}_{\mathrm{cert}} \gets \varnothing$, $\mathcal{T}_{\mathrm{carve}} \gets (\varnothing, \varnothing, \{t_{\mathrm{pub}}\})$, $\text{carved} \gets \mathrm{false}$
+\While{$\mathcal{B}.T_{\mathrm{used}} < B_{\mathrm{turn}} \land \mathcal{B}.\mathrm{Tok}_{\mathrm{net}} < B_{\mathrm{tok}}$}
+  \State $\bar{p}_k \gets \alpha_k / \sum_{j=1}^{K} \alpha_j$; $\; k^\star \gets \min \arg\max_{k \in \{1,\dots,K\}} \big(\bar{p}_k - N_k / (1 + \sum_j N_j)\big)$
+  \If{$N_{k^\star} = 0 \land \mathcal{L}_{\mathrm{cert}} \neq \varnothing \land (\mathrm{Pass}_{\mathrm{pub}}(\mathcal{L}_{\mathrm{cert}})=1 \lor a(\mathcal{L}_{\mathrm{cert}}) \ge 0.45)$}
+    \State $(W_{k^\star}, \tau_{k^\star}, \text{fb}_{k^\star}) \gets (\textsc{Clone}(\mathcal{L}_{\mathrm{cert}}.\text{tree}), \mathcal{L}_{\mathrm{cert}}.\text{trace}, \mathcal{L}_{\mathrm{cert}}.\text{fb})$; $\; H_{k^\star} \gets [\,]$ \Comment{Keeps $N_{k^\star}{=}0, \alpha_{k^\star}{=}\alpha_0$}
+  \EndIf
+  \State Append $\text{fb}_{k^\star}$ (if $\neq \varnothing$) to $H_{k^\star}$; let $X \gets P_0 \mathbin{\Vert} H_{k^\star}$ and bind pre-dispatch uncached input charge $u_0 \gets u_{\mathrm{in}}(X) \in \mathbb{Z}_{\ge 0}$
+  \If{$\mathcal{B}.T_{\mathrm{used}} \ge B_{\mathrm{turn}} \lor \mathcal{B}.\mathrm{Tok}_{\mathrm{net}} + u_0 + 1 > B_{\mathrm{tok}}$} \textbf{break} \EndIf \Comment{Pre-dispatch admission}
+  \State $m_{\mathrm{cap}} \gets \min(M_{\mathrm{out}}, B_{\mathrm{tok}} - \mathcal{B}.\mathrm{Tok}_{\mathrm{net}} - u_0) \ge 1$; $\; (W_{k^\star}, \Delta\tau, q_{k^\star}, \Delta_{\mathrm{msg}}, c_{\mathrm{out}}, \text{ok}) \gets \textsc{DispatchExpand}(W_{k^\star}, X, m_{\mathrm{cap}})$
+  \State $\mathcal{B}.T_{\mathrm{used}} \gets \mathcal{B}.T_{\mathrm{used}} + 1$; $\; \mathcal{B}.\mathrm{Tok}_{\mathrm{net}} \gets \mathcal{B}.\mathrm{Tok}_{\mathrm{net}} + u_0 + c_{\mathrm{out}}$ \Comment{Settled with bound $u_0$ on every issued call}
+  \If{$\neg\text{ok}$} \textbf{break} \EndIf; $\; \tau_{k^\star} \gets \tau_{k^\star} \mathbin{\Vert} \Delta\tau$; $\;$ append $\Delta_{\mathrm{msg}}$ to $H_{k^\star}$; $\; N_{k^\star} \gets N_{k^\star} + 1$
+  \If{$\neg\text{carved} \land W_{k^\star} \ominus W_0 \neq \varnothing \land \mathrm{Pass}_{\mathrm{pub}}(W_{k^\star}) = 1$}
+    \State $\text{carved} \gets \mathrm{true}$; $\; \Delta_{\mathrm{vis}} \gets (W_{k^\star}\ominus W_0)$ \textbf{if} $\textsc{CollabUnedited}(\mathcal{S}_{\mathrm{fault}}, q, W_{k^\star})$ \textbf{else} $\varnothing$; $\; X_c \gets P_0 \mathbin{\Vert} [\Delta_{\mathrm{vis}}, t_{\mathrm{pub}}]$; $\; u_c \gets u_{\mathrm{in}}(X_c)$
+    \If{$\mathcal{B}.T_{\mathrm{used}} < B_{\mathrm{turn}} \land \mathcal{B}.\mathrm{Tok}_{\mathrm{net}} + u_c + 1 \le B_{\mathrm{tok}}$}
+      \State $m_c \gets \min(M_{\mathrm{out}}, B_{\mathrm{tok}} - \mathcal{B}.\mathrm{Tok}_{\mathrm{net}} - u_c)$; \allowbreak $(\mathcal{T}_{F\to P}^{\mathrm{raw}}, \allowbreak \mathcal{T}_{\mathrm{bound}}^{\mathrm{raw}}, \allowbreak c_c, \allowbreak \text{ok}_c) \gets \textsc{DispatchProbes}(X_c, m_c)$; \allowbreak $\mathcal{B}.T_{\mathrm{used}} \mathrel{+}= 1$; \allowbreak $\mathcal{B}.\mathrm{Tok}_{\mathrm{net}} \mathrel{+}= u_c + c_c$
+      \If{$\text{ok}_c$} $(\mathcal{T}_{F\to P}^{\mathrm{carve}}, \allowbreak \mathcal{T}_{\mathrm{bound}}^{\mathrm{carve}}) \gets \textsc{AdmitW0}(\mathcal{T}_{F\to P}^{\mathrm{raw}}, \allowbreak \mathcal{T}_{\mathrm{bound}}^{\mathrm{raw}}, \allowbreak W_0, \allowbreak \mathcal{S}_{\mathrm{fault}}, \allowbreak t_{\mathrm{pub}})$; \allowbreak $\mathcal{T}_{\mathrm{carve}} \gets (\mathcal{T}_{F\to P}^{\mathrm{carve}}, \allowbreak \mathcal{T}_{\mathrm{bound}}^{\mathrm{carve}}, \allowbreak \{t_{\mathrm{pub}}\})$; \allowbreak $\mathcal{L}_{\mathrm{cert}} \gets \textsc{RescoreAll}(\mathcal{H}_{\mathrm{elig}}, \mathcal{T}_{\mathrm{carve}})$ \EndIf
+    \EndIf
+  \EndIf
+  \State $(a_{k^\star}, \text{all\_pass}) \gets \textsc{EvalCarved}(W_{k^\star}, \mathcal{T}_{\mathrm{carve}})$; $\; \mathcal{D}_{\mathrm{div}}(\tau_{k^\star}) \gets \textsc{AuditDiv}(\tau_{k^\star}, \Delta\Phi(W_{k^\star}, W_0), a_{k^\star})$; $\; \text{fb}_{k^\star} \gets \textsc{FormatDiag}(W_{k^\star}, \mathcal{T}_{\mathrm{carve}})$
+  \If{$W_{k^\star} \ominus W_0 \neq \varnothing$}
+    \State $S_{\mathrm{snap}} \gets \textsc{CommitSnapshot}(W_{k^\star}, \tau_{k^\star}, \text{fb}_{k^\star})$; append $S_{\mathrm{snap}}$ to $\mathcal{H}_{\mathrm{elig}}$; update $\mathcal{L}_{\mathrm{cert}}$ on strict $>$ key $(\mathrm{Pass}_{\mathrm{pub}}, a_{k^\star}, -\mathcal{D}_{\mathrm{div}})$
+    \If{$\mathrm{Pass}_{\mathrm{pub}}(W_{k^\star}) = 1 \land \text{all\_pass} = 1 \land \mathcal{D}_{\mathrm{div}}(\tau_{k^\star}) \le \tau_{\mathrm{cert}} \land \mathrm{Clean}_{\mathrm{LSP}}(W_{k^\star})$}
+      \State \Return $\Delta W_{k^\star} = W_{k^\star} \ominus W_0$ \Comment{$\mathcal{C}(W_{k^\star}, \tau_{k^\star}; \mathcal{T}_{\mathrm{carve}}) = 1$: Certified Immediate Stop}
+    \EndIf
+  \EndIf
+  \State $r_{k^\star} \gets a_{k^\star} + \eta H(\mathrm{Bern}(a_{k^\star})) - \beta_{\mathrm{kl}} D_{\mathrm{KL}}(\mathrm{Bern}(a_{k^\star}) \,\|\, \mathrm{Bern}(q_{k^\star})) - \lambda_{\mathrm{div}} \mathcal{D}_{\mathrm{div}}(\tau_{k^\star})$; $\; \alpha_{k^\star} \gets \alpha_0 + \gamma \max(0, r_{k^\star})$
+\EndWhile
+\State \Return $\textsc{ExtractPatch}(\mathcal{L}_{\mathrm{cert}})$ \Comment{Best eligible fallback; returns $\varnothing$ if $\mathcal{L}_{\mathrm{cert}} = \varnothing$}
+\end{algorithmic}
+\end{algorithm}

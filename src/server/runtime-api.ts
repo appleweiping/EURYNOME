@@ -1,21 +1,27 @@
 /**
- * server/runtime-api.ts — optional local HTTP/SSE control surface for WEIPING_WHALE.
+ * server/runtime-api.ts — local HTTP/SSE control & Counterfactual DAG Inspector surface for EURYNOME.
  *
  * SECURITY POSTURE (deliberate):
- *  - OFF by default; only starts when the user passes `--serve`.
+ *  - OFF by default; only starts when the user passes `--serve` or `--inspector`.
  *  - Binds 127.0.0.1 only unless the user explicitly sets a host.
  *  - Requires a bearer token on every /v1 route; a token is auto-generated and
  *    printed once at startup if none is configured.
  *  - No file paths, secrets, or provider URLs are exposed in responses.
  *
  * Endpoints:
- *   GET  /health                      -> { ok, service, version }   (no auth)
+ *   GET  /health                      -> { ok, service: "eurynome", version } (no auth)
+ *   GET  /inspector                   -> Interactive Counterfactual DAG Inspector UI
+ *   GET  /inspector/dag               -> Live Counterfactual DAG snapshot JSON (localhost UI)
  *   POST /v1/message  {message}       -> runs a turn, returns { reply }
- *   GET  /v1/stream?message=...       -> SSE: token/тool events then done
+ *   POST /v1/stream   {message}       -> SSE: token/tool events then done
  *   GET  /v1/cost                     -> cost snapshot
+ *   GET  /v1/eurynome/dag             -> authenticated DAG payload
  */
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "http";
 import { randomBytes, timingSafeEqual } from "crypto";
+import { existsSync, readFileSync } from "fs";
+import { dirname, join } from "path";
+import { fileURLToPath } from "url";
 import type { Agent } from "../agent.js";
 import type { CostTracker } from "../cost.js";
 import { VERSION } from "../runtime/version.js";
@@ -39,6 +45,7 @@ export interface RuntimeApiDeps {
   costTracker: CostTracker;
   // Serialize turns so concurrent requests don't interleave on one agent.
   runTurn: (message: string) => Promise<string>;
+  getDagPayload?: () => unknown;
 }
 
 const MAX_MESSAGE_CHARS = 100_000;
@@ -94,13 +101,50 @@ export function startRuntimeApi(deps: RuntimeApiDeps, opts: RuntimeApiOptions = 
   });
 }
 
+function loadInspectorHtml(): string | null {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    join(here, "..", "demo", "inspector.html"),
+    join(here, "..", "..", "demo", "inspector.html"),
+  ];
+  for (const p of candidates) {
+    if (existsSync(p)) {
+      try {
+        return readFileSync(p, "utf-8");
+      } catch {
+        // ignore
+      }
+    }
+  }
+  return null;
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse, deps: RuntimeApiDeps, token: string, state: ApiState): Promise<void> {
   const url = new URL(req.url || "/", "http://localhost");
   const path = url.pathname;
 
   // Health is unauthenticated and minimal.
   if (path === "/health" && req.method === "GET") {
-    return drainAndSendJson(req, res, 200, { ok: true, service: "weiping-whale", version: VERSION });
+    return drainAndSendJson(req, res, 200, { ok: true, service: "eurynome", version: VERSION });
+  }
+
+  // Interactive Counterfactual Snapshot DAG & Carved-Oracle Inspector UI
+  if (path === "/inspector" && req.method === "GET") {
+    req.on("error", () => {});
+    req.resume();
+    const html = loadInspectorHtml();
+    if (!html) return sendJson(res, 404, { error: "inspector.html not found" });
+    res.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.end(html);
+    return;
+  }
+
+  if (path === "/inspector/dag" && req.method === "GET") {
+    return drainAndSendJson(req, res, 200, deps.getDagPayload ? deps.getDagPayload() : { nodes: [], branches: [] });
   }
 
   // Everything under /v1 requires a valid bearer token.
@@ -114,6 +158,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, deps: RuntimeAp
 
   if (path === "/v1/cost" && req.method === "GET") {
     return drainAndSendJson(req, res, 200, deps.costTracker.snapshot());
+  }
+
+  if (path === "/v1/eurynome/dag" && req.method === "GET") {
+    return drainAndSendJson(req, res, 200, deps.getDagPayload ? deps.getDagPayload() : { nodes: [], branches: [] });
   }
 
   if (path === "/v1/message" && req.method === "POST") {

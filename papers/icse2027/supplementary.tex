@@ -1,0 +1,110 @@
+\documentclass[sigconf,review,anonymous]{acmart}
+
+\newif\ifcamera
+\camerafalse
+
+\settopmatter{printacmref=false,printfolios=true}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+\input{../shared/generated_macros.tex}
+\emergencystretch=1.8em
+
+\acmConference[ICSE '27]{49th IEEE/ACM International Conference on Software Engineering}{April 2027}{Dublin, Ireland}
+
+\begin{document}
+
+\title[EURYNOME: Supplementary Material]{Supplementary Material for EURYNOME: Execution-Grounded Uncertainty-Regulated Yielding of Non-Overfitting Multi-Branch Edits for Autonomous Coding Agents}
+
+\ifcamera
+\author{Weiping Yan}
+\affiliation{%
+  \institution{Autonomous Software Engineering Lab}
+  \country{USA}
+}
+\else
+\author{Anonymous Author(s)}
+\affiliation{%
+  \institution{Anonymous Institution for Double-Blind ICSE 2027 Review}
+  \country{}
+}
+\fi
+
+\begin{abstract}
+This supplementary document provides: (A)~complete formal mathematical proofs of Proposition~1, Lemma~1, Theorem~1, and Theorem~2; (B)~complete pairwise statistical hypothesis test tables (exact McNemar discordant pairs, Holm--Bonferroni adjusted $p$-values, $10{,}000$-resample paired bootstrap $\mathrm{POR}$ intervals, and Cliff's $\delta$ effect sizes) across both primary backbones; (C)~default hyperparameter and protocol specifications; (D)~residual failure-mode taxonomy, applicability boundaries, and threats to validity; and (E)~reproducibility and open-source artifact instructions for the \textsc{EURYNOME} CLI and interactive Web Counterfactual Snapshot DAG Inspector.
+\end{abstract}
+
+\maketitle
+
+\appendix
+
+\section{Complete Mathematical Proofs}
+\label{sec:supp-proofs}
+\input{../shared/math_proofs.tex}
+
+\section{Extended Pairwise Statistical Hypothesis Tests}
+\label{sec:supp-stats}
+
+\autoref{tab:supp-stats} reports exact discordant pair counts $(b, c)$, Holm--Bonferroni step-down adjusted two-sided McNemar $p$-values on gold-oracle resolution and unconditional Overfitted Submission Rate ($\mathrm{OSR}$), $10{,}000$-resample paired bootstrap differences on conditional Patch Overfitting Rate ($\mathrm{POR}$), and non-parametric Cliff's $\delta$ effect sizes on post-solution Termination Lag ($\mathrm{TLag}$) across all eight external baselines on both GPT-6-Astra and GPT-5.6-Sol ($N=\NMain$ paired stratified repository tasks per backbone from the $150$-checkout certified pool).
+
+\begin{table*}[t]
+  \centering
+  \caption{Pairwise exact McNemar discordant pairs $(b, c)$, Holm--Bonferroni adjusted $p$-values, paired bootstrap $\Delta\mathrm{POR}$, and Cliff's $\delta$ ($\mathrm{TLag}$ reduction) for \textsc{EURYNOME} vs.\ all eight baselines ($N=\NMain$ tasks per backbone).}
+  \label{tab:supp-stats}
+  \resizebox{0.98\textwidth}{!}{\input{../shared/table_supp_stats.tex}}
+\end{table*}
+
+\section{Hyperparameter Configuration and Iso-Budget Accounting}
+\label{sec:supp-hyperparams}
+
+\autoref{tab:supp-hyper} lists all fixed hyperparameters of \textsc{EURYNOME} used identically across \textsc{SWE-bench Verified}, \textsc{PolySWE}, and \textsc{OverfitBench} without per-repository tuning.
+
+\begin{table}[h]
+  \centering
+  \caption{Fixed default hyperparameters and global iso-budget ceilings across all evaluated benchmarks.}
+  \label{tab:supp-hyper}
+  \resizebox{0.99\columnwidth}{!}{%
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Parameter / Symbol} & \textbf{Default} & \textbf{Module} \\
+    \midrule
+    Global turn cap $B_{\mathrm{turn}}$ & $12$ & All Methods \\
+    Global net uncached token cap $B_{\mathrm{tok}}$ & $240{,}000$ & All Methods \\
+    SCG hybrid weights $(\beta_1, \beta_2, \beta_3)$ & $(0.36, 0.40, 0.24)$ & \textsc{SCG} \\
+    PPR damping / iterations & $0.85 / 15$ & \textsc{SCG} \\
+    Carved witness weights $(w_{F\to P}, w_{\mathrm{bound}}, w_{\mathrm{pub}})$ & $(0.45, 0.35, 0.20)$ & \textsc{CDTO} \\
+    CoT divergence weights $(\omega_{\mathrm{sym}}, \omega_{\mathrm{cfg}}, \omega_{\mathrm{cal}})$ & $(0.30, 0.25, 0.45)$ & \textsc{CDTO} \\
+    Counterfactual DAG branch width $K$ & $3$ & \textsc{DUCS} \\
+    Symmetric Dirichlet prior $\alpha_0$ & $1.0$ & \textsc{DUCS} \\
+    Concentration scale $\gamma$ & $2.5$ & \textsc{DUCS} \\
+    Boundary entropy bonus $\eta$ & $0.15$ & \textsc{DUCS} \\
+    Epistemic KL penalty $\beta_{\mathrm{kl}}$ & $0.35$ & \textsc{DUCS} \\
+    CoT divergence penalty $\lambda_{\mathrm{div}}$ & $0.55$ & \textsc{DUCS} \\
+    Certified stopping ceiling $\tau_{\mathrm{cert}}$ & $0.25$ & \textsc{DUCS} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\section{Failure-Mode Taxonomy, Applicability Scope, and Threats to Validity}
+\label{sec:supp-limitations}
+\input{../shared/limitations_and_threats.tex}
+
+\section{Artifact Architecture and Reproducibility Guide}
+\label{sec:supp-artifact}
+
+The \textsc{EURYNOME} implementation comprises modular TypeScript runtime packages (\texttt{src/scg/}, \texttt{src/cdto/}, \texttt{src/ducs/}, \texttt{src/tools/\allowbreak eurynome-tools.ts}, and \texttt{demo/\allowbreak inspector.html}) alongside the multi-benchmark evaluation harness (\texttt{benchmarks/}).
+\begin{itemize}
+  \item \textbf{Build and Verification}: Executing \texttt{npm ci \&\& npm run typecheck \&\& npm test} runs $19$ deterministic end-to-end test suites verifying AST/CFG/DFG program graph construction, pre-patch failure witness certification, mechanistic CoT--Execution divergence scoring, Dirichlet-Mean Lipschitz bounds, namespace-isolated side-git counterfactual snapshot branching, MCP/LSP integration, and tarball packaging.
+  \item \textbf{Interactive Counterfactual DAG Inspector}: Executing \texttt{eurynome --inspector --port 7878} serves the browser-based Counterfactual Snapshot DAG and Carved-Oracle Inspector, visualizing branch posterior probabilities $\bar{p}_k$, carved witness pass matrices, and $\mathcal{D}_{\mathrm{div}}(\tau_k)$ components in real time.
+  \item \textbf{Benchmark Reproduction}: Running the benchmark scripts \texttt{benchmarks/\allowbreak dataset\_builder.py}, \texttt{benchmarks/\allowbreak run\_experiments.py}, \texttt{benchmarks/\allowbreak analyze\_stats.py}, \texttt{benchmarks/\allowbreak export\_latex\_tables.py}, and \texttt{benchmarks/\allowbreak plot\_figures.py} reproduces all $\TotalRuns$ runs, statistical tests, LaTeX tables, and vector figures from raw JSONL checkpoints.
+\end{itemize}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{../shared/references}
+
+\end{document}

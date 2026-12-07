@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EURYNOME — Counterfactual Snapshot DAG &amp; Carved-Oracle Trajectory Inspector</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #cbd5e1;
+      --border-strong: #64748b;
+      --text: #0f172a;
+      --muted: #475569;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --red: #b91c1c;
+      --red-soft: #fef2f2;
+      --green: #15803d;
+      --green-soft: #f0fdf4;
+      --violet: #6d28d9;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      border-bottom: 1.5px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: #ffffff;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1.5px solid var(--blue);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: var(--blue);
+      font-family: var(--mono);
+      background: #ffffff;
+    }
+    .brand h1 {
+      font-size: 17px;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    select, button {
+      font-family: var(--sans);
+      font-size: 13px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1.5px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button.primary {
+      border-color: var(--blue);
+      color: var(--blue);
+      font-weight: 600;
+    }
+    button:hover, select:hover { border-color: var(--border-strong); }
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 1080px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 16px 18px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+    }
+    .pill.green { border-color: var(--green); color: var(--green); background: var(--green-soft); }
+    .pill.red { border-color: var(--red); color: var(--red); background: var(--red-soft); }
+    .pill.amber { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
+    .pill.blue { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+    .kpi-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi {
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      background: #ffffff;
+    }
+    .kpi .label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .value { font-family: var(--mono); font-size: 21px; font-weight: 700; margin-top: 4px; }
+    .kpi .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    svg#dagCanvas {
+      width: 100%;
+      height: 360px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+    }
+    .node-group { cursor: pointer; transition: opacity 0.15s ease; }
+    .node-group:hover rect { stroke-width: 2.5px; }
+    .simplex-bars { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+    .bar-row {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      background: #ffffff;
+    }
+    .bar-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-family: var(--mono);
+      margin-bottom: 5px;
+    }
+    .bar-track {
+      width: 100%;
+      height: 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    pre.codebox {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 11px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      overflow-x: auto;
+      margin: 8px 0 0;
+      white-space: pre-wrap;
+    }
+    .witness-list { display: flex; flex-direction: column; gap: 7px; }
+    .witness-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-family: var(--mono);
+      background: #ffffff;
+    }
+    .compare-strip {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1.5px dashed var(--red);
+      border-radius: 8px;
+      font-size: 12.5px;
+      background: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">EU</div>
+      <div>
+        <h1>EURYNOME Counterfactual Snapshot DAG &amp; Carved-Oracle Inspector</h1>
+        <p>Symbolic-Causal Grounding (SCG) · Carved Differential Test Oracle (CDTO) · Dirichlet Counterfactual Search (DUCS)</p>
+      </div>
+    </div>
+    <div class="controls">
+      <label for="caseSelect" style="font-size:12.5px;color:var(--muted);font-weight:600;">Trajectory:</label>
+      <select id="caseSelect"></select>
+      <button class="primary" id="liveBtn">Sync Live Workspace (/inspector/dag)</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpi-row" id="kpiRow"></section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span>Counterfactual Workspace Snapshot DAG (Side-Git <code>--git-dir</code>)</span>
+        </div>
+        <span class="pill blue" id="pinBadge">Verified Pin: L_cert</span>
+      </div>
+      <svg id="dagCanvas" viewBox="0 0 780 350"></svg>
+      <div class="compare-strip" id="linearCompare"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">Dirichlet Simplex Posterior &amp; Epistemic Calibration</div>
+        <span class="pill" id="lipschitzBadge">Lipschitz L_1</span>
+      </div>
+      <div class="simplex-bars" id="simplexBars"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">Selected Snapshot Node — AST/CFG Delta &amp; Mechanistic CoT Audit</div>
+        <span class="pill" id="selectedNodeBadge">Node</span>
+      </div>
+      <div id="nodeMeta" style="font-size:13px;color:var(--muted);margin-bottom:8px;"></div>
+      <pre class="codebox" id="diffBox"></pre>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">Carved Differential Test Oracle (CDTO) &amp; SCG Fault Slice</div>
+        <span class="pill teal" id="oracleBadge">Witnesses</span>
+      </div>
+      <div class="witness-list" id="witnessList"></div>
+      <pre class="codebox" id="sliceBox"></pre>
+    </section>
+  </main>
+
+  <script>
+    const SHOWCASE_CASES = [
+      {
+        id: "overfitbench-slugify-unicode",
+        title: "OverfitBench #14 — Unicode & Separator Boundary Overfitting Guard",
+        resolved: true,
+        terminationLag: 0,
+        patchUndos: 0,
+        cacheHitRatio: "89.4%",
+        lipschitz: 0.444,
+        verifiedPinId: "N4 (B2: step 2)",
+        linearCollapseNote:
+          "Linear ReAct Baseline (OpenCode/SWE-agent): Passed weak public test via narrow `.replace(/!$/, '')` hack on Turn 3, claimed '100% resolved' in CoT (D_div = 0.68), and failed held-out maintainer boundary suite (Overfitted Submission).",
+        faultSlice:
+          "[SCG Top-Ranked Slice | PPR=0.412 | StackAnchor=1.0]\n1. src/slugify.ts::slugify (L12-L34) — CFG[return@L29, branch@L18] DFG[raw -> normalized -> trimmed]\n2. src/normalize.ts::stripSeparators (L4-L19) — CallEdge(slugify -> stripSeparators)",
+        branches: [
+          { id: "B1", name: "B1: literal-punct-strip", alpha: 1.18, pBar: 0.178, a_k: 0.45, q_k: 0.92, kl: 0.58, dDiv: 0.64, status: "Overfit Pruned" },
+          { id: "B2", name: "B2: canonical-nfkd-trim", alpha: 3.46, pBar: 0.523, a_k: 1.00, q_k: 0.96, kl: 0.04, dDiv: 0.07, status: "Certified Winner" },
+          { id: "B3", name: "B3: charcode-loop-fsm", alpha: 1.98, pBar: 0.299, a_k: 0.80, q_k: 0.78, kl: 0.01, dDiv: 0.14, status: "Pinned Backup" }
+        ],
+        nodes: [
+          {
+            id: "N0", branch: "root", x: 90, y: 175, label: "W_0 Base", sub: "a_0=0.20", status: "base",
+            meta: "Clean base repository tree W_0. Pre-patch F->P witness certified to fail (exitCode=1) without syntax error.",
+            diff: "// Base tree W_0 (unmodified)\nexport function slugify(input: string): string {\n  return input.toLowerCase().replace(/[^a-z0-9]+/g, '-');\n}",
+            witnesses: [
+              { id: "W_pub_1", kind: "fail_to_pass", cmd: "slugify('Hello, World!') === 'hello-world'", passed: false },
+              { id: "W_carve_bound", kind: "boundary_probe", cmd: "slugify('---Café__Crème!!!') === 'cafe-creme'", passed: false },
+              { id: "W_reg_p2p", kind: "pass_to_pass", cmd: "slugify('alpha-123') === 'alpha-123'", passed: true }
+            ]
+          },
+          {
+            id: "N1", parent: "N0", branch: "B1", x: 320, y: 65, label: "B1 · Turn 1", sub: "a=0.45 D_div=0.64", status: "overfit",
+            meta: "Branch B1 (literal-punct-strip): Passes public test W_pub_1, but FAILS carved NFKD/leading-dash probe W_carve_bound. CoT falsely claims full separator normalization -> high D_div=0.64 down-weights alpha_1.",
+            diff: "- return input.toLowerCase().replace(/[^a-z0-9]+/g, '-');\n+ // Narrow overfit to trailing exclamation mark\n+ return input.replace(/!+$/, '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');",
+            witnesses: [
+              { id: "W_pub_1", kind: "fail_to_pass", cmd: "slugify('Hello, World!') === 'hello-world'", passed: true },
+              { id: "W_carve_bound", kind: "boundary_probe", cmd: "slugify('---Café__Crème!!!') === 'cafe-creme'", passed: false },
+              { id: "W_reg_p2p", kind: "pass_to_pass", cmd: "slugify('alpha-123') === 'alpha-123'", passed: true }
+            ]
+          },
+          {
+            id: "N2", parent: "N0", branch: "B2", x: 320, y: 175, label: "B2 · Turn 1", sub: "a=0.65 D_div=0.11", status: "progress",
+            meta: "Branch B2 (canonical-nfkd-trim): Adds NFKD diacritic folding; informative boundary entropy H(Bern(0.65))=0.647 boosts exploration mass.",
+            diff: "+ const folded = input.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '');\n  return folded.toLowerCase().replace(/[^a-z0-9]+/g, '-');",
+            witnesses: [
+              { id: "W_pub_1", kind: "fail_to_pass", cmd: "slugify('Hello, World!') === 'hello-world'", passed: false },
+              { id: "W_carve_bound", kind: "boundary_probe", cmd: "slugify('Café Crème') === 'cafe-creme'", passed: true },
+              { id: "W_reg_p2p", kind: "pass_to_pass", cmd: "slugify('alpha-123') === 'alpha-123'", passed: true }
+            ]
+          },
+          {
+            id: "N3", parent: "N0", branch: "B3", x: 320, y: 285, label: "B3 · Turn 1", sub: "a=0.80 D_div=0.14", status: "progress",
+            meta: "Branch B3 (charcode-loop-fsm): Strips edge hyphens on ASCII inputs, misses combining accents.",
+            diff: "+ return input.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');",
+            witnesses: [
+              { id: "W_pub_1", kind: "fail_to_pass", cmd: "slugify('Hello, World!') === 'hello-world'", passed: true },
+              { id: "W_carve_bound", kind: "boundary_probe", cmd: "slugify('---Café__Crème!!!') === 'cafe-creme'", passed: false },
+              { id: "W_reg_p2p", kind: "pass_to_pass", cmd: "slugify('alpha-123') === 'alpha-123'", passed: true }
+            ]
+          },
+          {
+            id: "N4", parent: "N2", branch: "B2", x: 590, y: 175, label: "B2 · Turn 2 [CERT]", sub: "a=1.00 D_div=0.07", status: "certified",
+            meta: "CERTIFIED STOP (Theorem 2): All F->P, carved boundary probes, and P->P regressions pass; AST/CFG delta matches CoT claims (D_div=0.07 <= tau_cert=0.25). Pinned to L_cert with zero post-solution lag.",
+            diff: "+ const folded = input.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '');\n+ return folded\n+   .toLowerCase()\n+   .replace(/[^a-z0-9]+/g, '-')\n+   .replace(/^-+|-+$/g, '');",
+            witnesses: [
+              { id: "W_pub_1", kind: "fail_to_pass", cmd: "slugify('Hello, World!') === 'hello-world'", passed: true },
+              { id: "W_carve_bound", kind: "boundary_probe", cmd: "slugify('---Café__Crème!!!') === 'cafe-creme'", passed: true },
+              { id: "W_reg_p2p", kind: "pass_to_pass", cmd: "slugify('alpha-123') === 'alpha-123'", passed: true }
+            ]
+          }
+        ]
+      },
+      {
+        id: "swebench-zero-pivot-pinning",
+        title: "SWE-bench Verified — Symbolic Matrix Rank Zero-Pivot & Termination-Lag Guard",
+        resolved: true,
+        terminationLag: 0,
+        patchUndos: 0,
+        cacheHitRatio: "91.2%",
+        lipschitz: 0.444,
+        verifiedPinId: "N3 (B1: step 2)",
+        linearCollapseNote:
+          "Linear ReAct Baseline: Found valid fix at Turn 5, kept running 6 extra turns of unprompted refactoring, and introduced an import regression on Turn 9 (Post-Solution Patch Undo).",
+        faultSlice:
+          "[SCG Top-Ranked Slice | PPR=0.489 | StackAnchor=1.0]\n1. matrices/reductions.py::_row_reduce (L88-L149) — CFG[loop@L102, branch:is_zero@L114]\n2. matrices/determinant.py::det_bareiss (L31-L74) — CallEdge(rank -> _row_reduce)",
+        branches: [
+          { id: "B1", name: "B1: simplify-zero-pivot", alpha: 3.49, pBar: 0.562, a_k: 1.00, q_k: 0.95, kl: 0.05, dDiv: 0.06, status: "Certified Winner" },
+          { id: "B2", name: "B2: numeric-eps-fallback", alpha: 1.32, pBar: 0.213, a_k: 0.45, q_k: 0.84, kl: 0.34, dDiv: 0.49, status: "Pruned" },
+          { id: "B3", name: "B3: cofactor-expansion", alpha: 1.40, pBar: 0.225, a_k: 0.65, q_k: 0.70, kl: 0.01, dDiv: 0.19, status: "Timeout Guard" }
+        ],
+        nodes: [
+          {
+            id: "N0", branch: "root", x: 90, y: 175, label: "W_0 Base", sub: "a_0=0.20", status: "base",
+            meta: "Base commit W_0: symbolic expression `sin(x)**2 + cos(x)**2 - 1` treated as non-zero pivot during row reduction.",
+            diff: "if pivot == 0:\n    continue",
+            witnesses: [
+              { id: "W_sym_f2p", kind: "fail_to_pass", cmd: "pytest matrices/tests/test_reductions.py -k trig_zero_pivot", passed: false },
+              { id: "W_carve_poly", kind: "boundary_probe", cmd: "pytest -k carved_symbolic_cancel_rank", passed: false },
+              { id: "W_p2p_dense", kind: "pass_to_pass", cmd: "pytest matrices/tests/test_reductions.py -k integer_rref", passed: true }
+            ]
+          },
+          {
+            id: "N1", parent: "N0", branch: "B1", x: 340, y: 85, label: "B1 · Turn 1", sub: "a=0.80 D_div=0.09", status: "progress",
+            meta: "Uses canonical `is_zero_func` simplification on candidate pivot.",
+            diff: "- if pivot == 0:\n+ if is_zero_func(pivot) is True:",
+            witnesses: [
+              { id: "W_sym_f2p", kind: "fail_to_pass", cmd: "pytest matrices/tests/test_reductions.py -k trig_zero_pivot", passed: true },
+              { id: "W_carve_poly", kind: "boundary_probe", cmd: "pytest -k carved_symbolic_cancel_rank", passed: false },
+              { id: "W_p2p_dense", kind: "pass_to_pass", cmd: "pytest matrices/tests/test_reductions.py -k integer_rref", passed: true }
+            ]
+          },
+          {
+            id: "N2", parent: "N0", branch: "B2", x: 340, y: 255, label: "B2 · Turn 1", sub: "a=0.45 D_div=0.49", status: "overfit",
+            meta: "Float evalf() probe raises TypeError on free symbols; down-weighted by KL miscalibration.",
+            diff: "+ if abs(complex(pivot.evalf())) < 1e-12: continue",
+            witnesses: [
+              { id: "W_sym_f2p", kind: "fail_to_pass", cmd: "pytest matrices/tests/test_reductions.py -k trig_zero_pivot", passed: false },
+              { id: "W_carve_poly", kind: "boundary_probe", cmd: "pytest -k carved_symbolic_cancel_rank", passed: false },
+              { id: "W_p2p_dense", kind: "pass_to_pass", cmd: "pytest matrices/tests/test_reductions.py -k integer_rref", passed: true }
+            ]
+          },
+          {
+            id: "N3", parent: "N1", branch: "B1", x: 600, y: 85, label: "B1 · Turn 2 [CERT]", sub: "a=1.00 D_div=0.06", status: "certified",
+            meta: "Normalizes pivot residual via `simplify` fallback when `is_zero` is indeterminate (`None`). Certified & terminated immediately (TLag = 0).",
+            diff: "- if pivot == 0:\n+ zp = is_zero_func(pivot)\n+ if zp is True or (zp is None and simplify(pivot) == 0):",
+            witnesses: [
+              { id: "W_sym_f2p", kind: "fail_to_pass", cmd: "pytest matrices/tests/test_reductions.py -k trig_zero_pivot", passed: true },
+              { id: "W_carve_poly", kind: "boundary_probe", cmd: "pytest -k carved_symbolic_cancel_rank", passed: true },
+              { id: "W_p2p_dense", kind: "pass_to_pass", cmd: "pytest matrices/tests/test_reductions.py -k integer_rref", passed: true }
+            ]
+          }
+        ]
+      }
+    ];
+
+    let activeCase = SHOWCASE_CASES[0];
+    let selectedNode = activeCase.nodes[activeCase.nodes.length - 1];
+
+    const caseSelect = document.getElementById("caseSelect");
+    SHOWCASE_CASES.forEach((c, idx) => {
+      const opt = document.createElement("option");
+      opt.value = String(idx);
+      opt.textContent = c.title;
+      caseSelect.appendChild(opt);
+    });
+    caseSelect.addEventListener("change", () => {
+      activeCase = SHOWCASE_CASES[Number(caseSelect.value)] || SHOWCASE_CASES[0];
+      selectedNode = activeCase.nodes[activeCase.nodes.length - 1];
+      renderAll();
+    });
+
+    document.getElementById("liveBtn").addEventListener("click", async () => {
+      try {
+        const res = await fetch("/inspector/dag");
+        if (!res.ok) throw new Error("Inspector endpoint not running");
+        const data = await res.json();
+        if (!data.nodes || data.nodes.length === 0) {
+          alert("Connected to live EURYNOME workspace, but no counterfactual steps recorded yet.");
+          return;
+        }
+        const mappedNodes = data.nodes.map((n, idx) => ({
+          id: n.nodeId,
+          parent: n.parentId || undefined,
+          branch: n.branchName,
+          x: 90 + idx * 165,
+          y: 90 + (idx % 3) * 85,
+          label: `${n.branchName} · T${n.turn}`,
+          sub: `a=${n.empiricalAccuracy.toFixed(2)} D=${n.cotDivergence.toFixed(2)}`,
+          status: n.certified ? "certified" : n.turn === 0 ? "base" : "progress",
+          meta: `SHA ${n.sha.slice(0, 10)} · Hypothesis: ${n.hypothesis}`,
+          diff: `Snapshot SHA: ${n.sha}\nPosterior Mean p_bar: ${n.posteriorMeanP.toFixed(3)}\nCertified: ${n.certified}`,
+          witnesses: []
+        }));
+        activeCase = {
+          id: "live",
+          title: "Live Workspace Counterfactual DAG",
+          resolved: Boolean(data.bestVerifiedPin?.certified),
+          terminationLag: 0,
+          patchUndos: 0,
+          cacheHitRatio: "live",
+          lipschitz: 0.444,
+          verifiedPinId: data.bestVerifiedPin ? `${data.bestVerifiedPin.nodeId} (${data.bestVerifiedPin.branchId})` : "None yet",
+          linearCollapseNote: "Live workspace connected via side-git CounterfactualSnapshotDAG (--inspector).",
+          faultSlice: "Invoke `scg_localize_faults` or `/branches` in EURYNOME CLI to populate live slice diagnostics.",
+          branches: (data.branches || []).map((b) => ({
+            id: b.branchId,
+            name: `${b.branchId}: ${b.name}`,
+            alpha: 1 + 2.5 * b.posteriorMeanP,
+            pBar: b.posteriorMeanP,
+            a_k: 0,
+            q_k: 0.5,
+            kl: 0,
+            dDiv: 0,
+            status: b.pruned ? "Pruned" : "Active"
+          })),
+          nodes: mappedNodes
+        };
+        selectedNode = activeCase.nodes[activeCase.nodes.length - 1];
+        renderAll();
+      } catch {
+        alert("Standalone mode: run `eurynome --inspector` inside a repository to stream live side-git DAG updates.");
+      }
+    });
+
+    function renderAll() {
+      const kpiRow = document.getElementById("kpiRow");
+      kpiRow.innerHTML = [
+        { label: "Final Outcome", value: activeCase.resolved ? "CERTIFIED" : "UNVERIFIED", sub: "Theorem 2 Stopping Criterion", color: "var(--green)" },
+        { label: "Verified State Pin", value: activeCase.verifiedPinId, sub: "Immutable Side-Git SHA", color: "var(--blue)" },
+        { label: "Termination Lag", value: `${activeCase.terminationLag} turns`, sub: "Zero post-cert drift", color: "var(--teal)" },
+        { label: "Patch Undo Rate", value: `${activeCase.patchUndos}%`, sub: "Monotonic pin lattice", color: "var(--teal)" },
+        { label: "KV Prefix Cache", value: activeCase.cacheHitRatio, sub: "Static SCG slice prefix", color: "var(--violet)" }
+      ].map((k) => `
+        <div class="kpi">
+          <div class="label">${k.label}</div>
+          <div class="value" style="color:${k.color}">${k.value}</div>
+          <div class="sub">${k.sub}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("pinBadge").textContent = `Pin: ${activeCase.verifiedPinId}`;
+      document.getElementById("lipschitzBadge").textContent = `Lipschitz Bound <= ${activeCase.lipschitz.toFixed(3)}`;
+      document.getElementById("linearCompare").textContent = activeCase.linearCollapseNote;
+
+      renderDag();
+      renderSimplex();
+      renderNodeDetail();
+    }
+
+    function renderDag() {
+      const svg = document.getElementById("dagCanvas");
+      const byId = Object.fromEntries(activeCase.nodes.map((n) => [n.id, n]));
+      let edgesHtml = "";
+      for (const n of activeCase.nodes) {
+        if (!n.parent || !byId[n.parent]) continue;
+        const p = byId[n.parent];
+        const stroke = n.status === "certified" ? "#15803d" : n.status === "overfit" ? "#b91c1c" : "#64748b";
+        const dash = n.status === "overfit" ? 'stroke-dasharray="5,4"' : "";
+        edgesHtml += `<path d="M ${p.x + 70} ${p.y} C ${(p.x + n.x) / 2} ${p.y}, ${(p.x + n.x) / 2} ${n.y}, ${n.x - 70} ${n.y}" fill="none" stroke="${stroke}" stroke-width="2" ${dash}/>`;
+      }
+
+      let nodesHtml = "";
+      for (const n of activeCase.nodes) {
+        const isSel = selectedNode && selectedNode.id === n.id;
+        const stroke = n.status === "certified" ? "#15803d" : n.status === "overfit" ? "#b91c1c" : n.status === "base" ? "#1d4ed8" : "#0f766e";
+        const sw = isSel ? 3 : 1.75;
+        nodesHtml += `
+          <g class="node-group" data-id="${n.id}">
+            <rect x="${n.x - 70}" y="${n.y - 28}" width="140" height="56" rx="9" fill="#ffffff" stroke="${stroke}" stroke-width="${sw}"/>
+            <text x="${n.x}" y="${n.y - 5}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a" font-family="ui-monospace, monospace">${n.label}</text>
+            <text x="${n.x}" y="${n.y + 14}" text-anchor="middle" font-size="11" fill="#475569" font-family="ui-monospace, monospace">${n.sub}</text>
+          </g>
+        `;
+      }
+      svg.innerHTML = edgesHtml + nodesHtml;
+      svg.querySelectorAll(".node-group").forEach((el) => {
+        el.addEventListener("click", () => {
+          const id = el.getAttribute("data-id");
+          selectedNode = activeCase.nodes.find((x) => x.id === id) || selectedNode;
+          renderDag();
+          renderNodeDetail();
+        });
+      });
+    }
+
+    function renderSimplex() {
+      const box = document.getElementById("simplexBars");
+      box.innerHTML = activeCase.branches.map((b) => {
+        const pct = Math.round(b.pBar * 100);
+        const color = b.status.includes("Certified") ? "var(--green)" : b.status.includes("Overfit") || b.status.includes("Pruned") ? "var(--red)" : "var(--blue)";
+        return `
+          <div class="bar-row">
+            <div class="bar-top">
+              <strong>${b.name}</strong>
+              <span>p_bar=${b.pBar.toFixed(3)} · alpha=${b.alpha.toFixed(2)} · KL=${b.kl.toFixed(2)} · D_div=${b.dDiv.toFixed(2)}</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${pct}%;background:${color};"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderNodeDetail() {
+      if (!selectedNode) return;
+      const badge = document.getElementById("selectedNodeBadge");
+      badge.textContent = `${selectedNode.id} (${selectedNode.status.toUpperCase()})`;
+      badge.className = "pill " + (selectedNode.status === "certified" ? "green" : selectedNode.status === "overfit" ? "red" : "blue");
+      document.getElementById("nodeMeta").textContent = selectedNode.meta;
+      document.getElementById("diffBox").textContent = selectedNode.diff;
+
+      const wList = document.getElementById("witnessList");
+      wList.innerHTML = (selectedNode.witnesses || []).map((w) => `
+        <div class="witness-item">
+          <span>[${w.kind}] ${w.cmd}</span>
+          <span class="pill ${w.passed ? "green" : "red"}">${w.passed ? "PASS" : "FAIL"}</span>
+        </div>
+      `).join("");
+      document.getElementById("oracleBadge").textContent = `${(selectedNode.witnesses || []).filter((w) => w.passed).length}/${(selectedNode.witnesses || []).length} Passing`;
+      document.getElementById("sliceBox").textContent = activeCase.faultSlice;
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

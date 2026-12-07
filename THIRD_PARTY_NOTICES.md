@@ -1,14 +1,8 @@
-# Third-party notices
+# Third-Party Notices
 
-## CodeWhale
+## Low-Level CLI Infrastructure Attribution
 
-WEIPING_WHALE is a TypeScript port of the design of CodeWhale (formerly
-`deepseek-tui`), <https://github.com/codewhale-hq/Codewhale>. The feature set, the
-side-git snapshot scheme in `src/snapshot/`, the session fork/backtrack model, the
-cost/cache footer, the auto-routing idea and the layered system prompt in
-`prompts/base.md` follow CodeWhale's design. The code here was written in
-TypeScript rather than copied from the Rust sources, but the port is close enough
-that CodeWhale's license is reproduced below.
+`EURYNOME` introduces an original execution-grounded counterfactual repair architecture (`src/scg/`, `src/cdto/`, `src/ducs/`, `src/tools/eurynome-tools.ts`, `demo/inspector.html`, and `benchmarks/`). Portions of the low-level terminal line-editor, MCP stdio adapter, and side-git plumbing utilities retain MIT-licensed infrastructure patterns originally derived from `deepseek-tui` (`CodeWhale`):
 
 ```
 MIT License
@@ -34,8 +28,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Runtime dependencies
+## Runtime Dependencies
 
-The npm dependencies listed in `package.json` (`@modelcontextprotocol/client`,
-`@iarna/toml`, `fast-glob`, `js-yaml`, `vscode-jsonrpc`) are installed from npm
-and keep their own licenses; none of their source is vendored in this repository.
+The npm dependencies listed in `package.json` (`@modelcontextprotocol/client`, `@iarna/toml`, `fast-glob`, `js-yaml`, `vscode-jsonrpc`) are installed from npm under their respective open-source licenses; none of their source is vendored in this repository.

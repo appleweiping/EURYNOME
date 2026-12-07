@@ -24,6 +24,8 @@ import {
 import { safeErrorMessage } from "./runtime/safe-text.js";
 import { buildRepositoryMap } from "./context/repo-map.js";
 
+import { computeFaultSlice } from "./scg/fault-slice.js";
+
 export class Agent {
   private client: DeepSeekClient;
   private mcpManager: MCPManager;
@@ -33,7 +35,11 @@ export class Agent {
   private autoRoute = false;
   private lastRoute?: string;
 
-  constructor(config: Config, mcpManager: MCPManager, opts: { isSubagent?: boolean } = {}) {
+  constructor(
+    config: Config,
+    mcpManager: MCPManager,
+    opts: { isSubagent?: boolean; initialFaultQuery?: string } = {},
+  ) {
     // Sub-agents get an isolated copy of config so their runtime mutations never
     // bleed into the parent (or sibling) agents that share the original object.
     this.config = opts.isSubagent ? structuredClone(config) : config;
@@ -44,7 +50,7 @@ export class Agent {
     this.mcpManager = mcpManager;
     this.maxIterations = this.config.agent.max_iterations;
 
-    // Only the primary agent owns the global configure_deepseek_runtime tool.
+    // Only the primary agent owns the global runtime configuration tool.
     // Sub-agents must not re-register it, or the last-constructed child would
     // hijack the parent's runtime control (shared global tool registry).
     if (!opts.isSubagent) this.registerRuntimeTool();
@@ -56,12 +62,17 @@ export class Agent {
           maxChars: this.config.context?.repo_map_max_chars,
           maxFiles: this.config.context?.repo_map_max_files,
         }).text;
+    const faultSlice =
+      opts.initialFaultQuery && this.config.eurynome?.enable_scg !== false
+        ? computeFaultSlice(workspace, opts.initialFaultQuery, { topKSymbols: 8 }).promptView
+        : undefined;
     const systemPrompt = this.config.agent.system_prompt
       ? `${this.config.agent.system_prompt}\n\n${RUNTIME_SWITCHING_PROMPT}`
       : assembleSystemPrompt({
           runtimeGuidance: RUNTIME_SWITCHING_PROMPT,
           projectInstructions: discoverProjectInstructions(workspace),
           repositoryMap,
+          faultSlice,
           skills: renderSkillsBlock(discoverSkills(workspace)),
           handoff: readHandoff(workspace),
         });
@@ -411,12 +422,11 @@ export class Agent {
   }
 }
 
-const RUNTIME_SWITCHING_PROMPT = `Runtime switching:
-- You may call configure_deepseek_runtime to switch between auto/pro/flash/chat/reasoner and thinking modes.
-- Use flash or chat for routine text, search, and simple file tasks.
-- Use pro or enabled thinking for complex debugging, architecture review, or multi-step reasoning.
-- The official V4 matrix supports both pro and flash with thinking enabled or disabled.
-- Switch only when it materially improves quality or cost; otherwise keep the current runtime.`;
+const RUNTIME_SWITCHING_PROMPT = `EURYNOME execution & runtime protocol:
+- Use scg_localize_faults and scg_inspect_flow_graph to ground localization on AST/CFG/DFG slices before editing.
+- Use cdto_extract_contracts and cdto_verify_witnesses to verify fail_to_pass reproduction + boundary_probe anti-overfitting + pass_to_pass regression invariants.
+- Use ducs_branch_control when exploring counterfactual repair hypotheses across isolated snapshots.
+- You may call configure_deepseek_runtime to switch between sonnet/opus/gpt-sol/auto/pro/flash/chat/reasoner and thinking modes.`;
 
 function summarizeMessages(messages: Message[]): string {
   return messages

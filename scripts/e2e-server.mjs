@@ -22,9 +22,14 @@ try {
   assert.equal(health.status, 200, "health 200");
   const hbody = await health.json();
   assert.equal(hbody.ok, true, "health ok");
-  assert.equal(hbody.service, "weiping-whale", "service name");
+  assert.equal(hbody.service, "eurynome", "service name");
   assert.equal(health.headers.get("cache-control"), "no-store", "JSON responses are not cached");
   assert.equal(health.headers.get("x-content-type-options"), "nosniff", "JSON responses disable MIME sniffing");
+
+  // 1b. /inspector serves interactive DAG Inspector HTML.
+  const inspector = await fetch(`${root}/inspector`);
+  assert.equal(inspector.status, 200, "inspector 200");
+  assert.match(await inspector.text(), /EURYNOME Counterfactual Snapshot DAG/, "inspector HTML rendered");
 
   // 2. /v1 without token -> 401.
   const noAuth = await fetch(`${root}/v1/cost`);
@@ -34,11 +39,13 @@ try {
   const badAuth = await fetch(`${root}/v1/cost`, { headers: { Authorization: "Bearer wrong-token" } });
   assert.equal(badAuth.status, 401, "wrong token -> 401");
 
-  // 4. /v1/cost with correct token.
+  // 4. /v1/cost and /v1/eurynome/dag with correct token.
   const auth = { Authorization: `Bearer ${api.token}` };
   const cost = await fetch(`${root}/v1/cost`, { headers: auth });
   assert.equal(cost.status, 200, "cost 200 with token");
   assert.equal((await cost.json()).turns, 2, "cost body");
+  const dagRes = await fetch(`${root}/v1/eurynome/dag`, { headers: auth });
+  assert.equal(dagRes.status, 200, "dag endpoint 200");
 
   // 5. /v1/message runs a turn.
   const msg = await fetch(`${root}/v1/message`, {

@@ -1,5 +1,5 @@
 /**
- * skills/index.ts — file-based skills for WEIPING_WHALE.
+ * skills/index.ts — file-based skills for EURYNOME.
  *
  * Skills are folders containing a SKILL.md with YAML frontmatter (name +
  * optional description). They are discovered from workspace-local and global
@@ -26,7 +26,7 @@ const PROMPT_BUDGET = 12000; // chars for the whole skills block
 /** Discovery roots, highest precedence first. */
 export function skillRoots(workspace: string): { dir: string; label: string }[] {
   const roots: { dir: string; label: string }[] = [
-    { dir: join(workspace, ".weiping-whale", "skills"), label: "workspace" },
+    { dir: join(workspace, ".eurynome", "skills"), label: "workspace" },
     { dir: join(workspace, ".agents", "skills"), label: "workspace:.agents" },
     { dir: join(workspace, ".claude", "skills"), label: "workspace:.claude" },
     { dir: skillsDir(), label: "global" },

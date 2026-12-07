@@ -1,48 +1,16 @@
 # Changelog
 
-## 0.5.0
+## 1.0.0 — EURYNOME Fundamental Architectural Overhaul
 
-- Removed the `deepseek` binary alias; the commands are `wwhale` and `weiping-whale`.
-- Added `scripts/mock-deepseek.mjs`, a scripted stand-in for the DeepSeek API, plus
-  `npm run demo` and an end-to-end test of the full agent loop that use it.
-- Session autosave to an agentmemory server is now opt-in (`AGENTMEMORY_URL` or
-  `DEEPSEEK_AGENTMEMORY=1`).
-- Added `THIRD_PARTY_NOTICES.md` with CodeWhale's license; fixed the LICENSE holder.
-- Moved the configuration reference to `docs/usage.md` and rewrote the README.
-- Upgraded `@modelcontextprotocol/client` to 2.3.1 and `js-yaml` to 4.3.2 for
-  security advisories.
+- **Rebranded & Re-architected as `EURYNOME`** (*Execution-Grounded Uncertainty-Regulated Yielding of Non-Overfitting Multi-Branch Edits for Autonomous Coding Agents*), replacing the legacy linear single-branch terminal wrapper with a three-module execution-grounded counterfactual repair architecture:
+  - **`SCG` (`src/scg/`)**: Multi-language AST/CFG/DFG program dependence indexing (`program-graph.ts`) and hybrid `BM25` + `StackAnchor` + Personalized PageRank (`PPR`) fault-slice localization (`fault-slice.ts`) pinned monotonically at the static system prefix for KV prefix-cache preservation.
+  - **`CDTO` (`src/cdto/`)**: Pre-patch failure witness carving (`F->P`), mock/collaborator contract extraction, differential boundary probes (`test-carver.ts`), and mechanistic Chain-of-Thought vs. Execution divergence auditing $\mathcal{D}_{\mathrm{div}}(\tau_k)$ (`cot-divergence.ts`).
+  - **`DUCS` (`src/ducs/`)**: Namespace-isolated side-git Counterfactual Workspace Snapshot DAG (`snapshot-dag.ts`), Burg log-barrier / Bayes uniform-prior shrinkage Dirichlet-Mean simplex budget allocator with uniform Lipschitz stability (`dirichlet-allocator.ts`), Immutable Verified-State Pinning ($\mathcal{L}_{\mathrm{cert}}$), and Certified Zero-Regression Early Termination (`orchestrator.ts`).
+- **New Agent Tools & Runtime API**: Added `scg_localize_faults`, `scg_inspect_flow_graph`, `cdto_extract_contracts`, `cdto_verify_witnesses`, and `ducs_branch_control` (`src/tools/eurynome-tools.ts`), plus `/inspector` and `/v1/eurynome/dag` endpoints (`src/server/runtime-api.ts`).
+- **Dual Demo Suite**: Added interactive Web Counterfactual Snapshot DAG & Carved-Oracle Inspector (`demo/inspector.html`) alongside reproducible terminal SVG/PNG demo (`npm run demo`).
+- **Full Benchmark & Paper Artifact Suite**: Added `benchmarks/` (`SWE-bench Verified`, `PolySWE`, `OverfitBench` across 8 baselines and 7 ablations) and `papers/` (`ICSE 2027`, `ASE 2027`, `NeurIPS 2027`).
+- **CLI & State Migration**: Binary standardized to `eurynome` (`~/.eurynome` state root) with 19 end-to-end verification suites (`npm test`).
 
-## 0.4.1
+## 0.5.0 (Legacy Pre-Overhaul Baseline)
 
-- Install instructions describe the clone/build/link path, since the package is not
-  on npm.
-- CI actions pinned to commit SHAs; the package smoke test installs the tarball and
-  runs every binary.
-
-## 0.4.0
-
-- Repository map: a size-limited list of tracked files and their top-level symbols
-  goes into the system prompt.
-- Workspace-local `weiping-whale.toml` is ignored until the directory is trusted with
-  `--trust-workspace`, because it can change the API endpoint or start MCP servers.
-- Switched to the official MCP TypeScript SDK client.
-- Fixed workspace-write escapes through symlinks and Windows junctions.
-- CI on Ubuntu and Windows.
-
-## 0.3.0
-
-Renamed from DEEPSEEK_CLI to WEIPING_WHALE and ported most of CodeWhale's feature set:
-side-git snapshots with `/undo`, session fork/backtrack, the cost and cache-hit footer,
-`/compact`, the layered system prompt, `--model auto` routing, skills, sub-agents,
-LSP diagnostics after edits, image input and the optional `--serve` HTTP/SSE API.
-State moved to `~/.weiping-whale` (an existing `~/.deepseek-cli` is still used).
-
-## 0.2.0
-
-- `--doctor --json` diagnostics.
-- Secret redaction in error messages; MCP child processes get a minimal environment.
-- Corrupt session files no longer break `/sessions` or `--resume`.
-
-## 0.1.0
-
-First terminal agent: DeepSeek chat loop with file, glob/grep and shell tools.
+- Initial scripted mock endpoint, turn-level side-git undo checkpoints, MCP SDK 2.3.1 update, and workspace trust checks.

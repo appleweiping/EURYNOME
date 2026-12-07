@@ -1,5 +1,5 @@
 /**
- * lsp/manager.ts — post-edit LSP diagnostics for WEIPING_WHALE.
+ * lsp/manager.ts — post-edit LSP diagnostics for EURYNOME.
  *
  * Lazily spawns a language server per language (TypeScript, Python), opens the
  * edited file via LSP, waits briefly for publishDiagnostics, and returns a

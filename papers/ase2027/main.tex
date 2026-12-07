@@ -1,0 +1,334 @@
+\documentclass[10pt,conference,compsoc]{IEEEtran}
+
+\newif\ifcamera
+\camerafalse
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+
+\input{../shared/generated_macros.tex}
+\emergencystretch=1.8em
+
+\begin{document}
+
+\title{EURYNOME: Execution-Grounded Uncertainty-Regulated Yielding of Non-Overfitting Multi-Branch Edits for Autonomous Coding Agents}
+
+\ifcamera
+\author{\IEEEauthorblockN{Weiping Yan}
+\IEEEauthorblockA{Autonomous Software Engineering Lab\\
+Email: weiping@eurynome.dev}}
+\else
+\author{\IEEEauthorblockN{Anonymous Author(s)}
+\IEEEauthorblockA{Anonymous Submission to the 42nd IEEE/ACM International Conference on Automated Software Engineering (ASE 2027)}}
+\fi
+
+\IEEEtitleabstractindextext{%
+\begin{abstract}
+Automated program repair (APR) and repository coding agents suffer from \emph{Linear Coding Trajectory Collapse}, in which sequential edit-and-test loops overfit incomplete visible test suites, emit unverified Chain-of-Thought completion assertions, invalidate KV prefix caches, and overwrite valid patches during late-turn debugging. Existing linear harnesses, trajectory compressors, and verbal-value tree searches depend on uncalibrated self-judgments or pre-existing unit tests alone, leaving plausibility-versus-correctness gaps and post-solution regressions unresolved under fixed compute budgets. We present \textsc{EURYNOME}, an automated program repair framework integrating static program-dependence fault slicing, base-checkout-certified witness synthesis, and Dirichlet uncertainty-regulated snapshot search within a strict iso-budget loop. Specifically, Symbolic-Causal Localization and Fault-Slice Grounding (\textsc{SCG}) pins a zero-LLM-call AST/CFG/DFG and Personalized PageRank fault slice at the static system prefix for monotonic KV-cache reuse, while the Carved Differential Test Oracle (\textsc{CDTO}) synthesizes post-trigger failure witnesses ($\mathrm{Exec}(W_0,t)=\mathrm{FAIL}$) and collaborator boundary probes certified on the base checkout alongside a trace-to-execution CoT--AST divergence measure $\mathcal{D}_{\mathrm{div}}(\tau_k)$. Dirichlet Uncertainty-Regulated Counterfactual Snapshot Search (\textsc{DUCS}) allocates turns across isolated side-git branches via a Burg log-barrier Dirichlet mean with tight uniform $\ell_1$-Lipschitz weight-map stability and halts upon certified frozen-suite verification. Experiments across \textsc{SWE-bench Verified}, \textsc{PolySWE}, and \textsc{OverfitBench} ($150$ paired primary evaluations per method across $N=\NMain$ shared defects per backbone) show that \textsc{EURYNOME} attains highest observed held-out test resolution at \EuSonnetRes\% and \EuGptRes\% on GPT-6-Astra and GPT-5.6-Sol—+\SonnetGainRunnerUp{} and +\GptGainRunnerUp{} point leads over the closest adapted baselines—recording \EuSonnetOSR\% overfitted submissions, \EuSonnetDCR\% unverified completion claims, \EuSonnetPUR\% gold-patch undos, and \EuSonnetCache\% modeled KV-cache reuse on GPT-6-Astra.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Automated program repair, autonomous coding agents, differential test carving, program dependence slicing, epistemic uncertainty calibration, counterfactual workspace search.
+\end{IEEEkeywords}}
+
+\maketitle
+\IEEEdisplaynontitleabstractindextext
+\IEEEpeerreviewmaketitle
+
+\section{INTRODUCTION}
+\label{sec:intro}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.97\columnwidth]{../shared/figures/fig_intro_teaser.pdf}
+  \vspace{-0.5em}
+  \caption{\textsc{EURYNOME} mitigates patch overfitting, unverified CoT completion claims, and post-solution patch undo across $N=\NMain$ stratified repository bugs (GPT-6-Astra, global iso-budget $B_{\mathrm{turn}}=12$): (a)~attaining \EuSonnetRes\% gold-oracle resolution while lowering Overfitted Submission Rate ($\mathrm{OSR}$) and unverified completion claims ($\mathrm{DCR}$) relative to \textsc{OpenCode-ReAct} and \textsc{SWE-agent}; (b)~holding Hidden-Oracle Patch Undo Rate ($\mathrm{PUR}_{\mathrm{gold}}$) to \EuSonnetPUR\% at \EuSonnetCache\% multi-branch KV prefix-cache reuse.}
+  \label{fig:teaser}
+  \vspace{-0.8em}
+\end{figure}
+
+Distinguishing \emph{plausible} patches that merely pass an incomplete visible test suite from \emph{semantically correct} patches that satisfy full developer intent has been a foundational problem in Automated Software Engineering for over a decade~\cite{smith2015cure,liu2023evalplus}. As autonomous LLM coding agents transition from function-level synthesis to repository-scale issue resolution~\cite{jimenez2024swebench,deng2025swebenchpro,zan2025multiswebench}, this plausibility--correctness gap interacts destructively with multi-turn shell execution, cross-file state mutation, and prompt KV-cache economics.
+
+Contemporary repository repair systems span three architectural families. Linear agentic harnesses—adapting \textsc{ReAct}~\cite{yao2023react} in \textsc{SWE-agent}~\cite{yang2024sweagent} and \textsc{OpenHands}~\cite{wang2025openhands}, alongside synthetic environment-scaling pipelines such as \textsc{SWE-smith}~\cite{yang2025swesmith}—equip foundation models with windowed file editors and bash test runners over a single mutable checkout. Structured localization-and-repair pipelines—including \textsc{AutoCodeRover}~\cite{zhang2024autocoderover}, \textsc{Agentless}~\cite{xia2024agentless}, \textsc{RepoGraph}~\cite{ouyang2025repograph}, \textsc{OrcaLoca}~\cite{yu2025orcaloca}, \textsc{LocAgent}~\cite{chen2025locagent}, \textsc{SeeRepo}~\cite{ma2026seerepo}, \textsc{SHERLOC}~\cite{tamoyan2026sherloc}, and \textsc{FlowPlan}~\cite{sepidband2026flowplan}—prune repository context via AST skeletons or control-flow plans prior to patch generation. Meanwhile, trajectory-reduction schemes (\textsc{AgentDiet}~\cite{xiao2026agentdiet}), dual-memory experience-guided repair (\textsc{EXPEREPAIR}~\cite{meng2026experepair}), verbal self-reflection (\textsc{Reflexion}~\cite{shinn2023reflexion}), and verbal-value tree search (\textsc{SWE-Search}~\cite{antoniades2024swesearch}) compress debugging histories or refine candidate rollouts.
+
+Through execution-level replay across a certified $150$-repository defect pool ($N=\NMain$ stratified issues per primary backbone), we identify that existing linear and verbal-MCTS agents frequently fail under fixed compute budgets due to \emph{Linear Coding Trajectory Collapse}, governed by three coupled bottlenecks:
+(1)~\emph{Plausible-but-Overfitted Repairs under Weak Visible Tests}: Pre-existing repository tests $\mathcal{T}_{\mathrm{pub}}$ seldom exercise boundary predicates, non-mutation contracts, or mock collaborator invariants~\cite{mundler2024swtbench,aleithan2024swebenchplus,milanese2026hapr,sahoo2026agentlens}; corroborated by our traces, narrow literal guards pass $\mathcal{T}_{\mathrm{pub}}$ while failing held-out grading tests $\mathcal{T}_{\mathrm{gold}}$.
+(2)~\emph{CoT--Execution Divergence and Uncalibrated Verbal Critics}: Motivated by internal mechanistic studies showing that reasoning traces can diverge from underlying computation~\cite{tong2026cot}, we observe in our repair traces that agents assert verified root-cause fixes while leaving localized AST branches unmodified, and verbal MCTS value critics (\textsc{SWE-Search} adaptation) suffer confidence miscalibration~\cite{guo2017calibration}.
+(3)~\emph{Late-Turn Patch Corruption and Prefix-Cache Invalidation}: Lacking a certified stopping rule, linear loops continue editing after transiently passing $\mathcal{T}_{\mathrm{gold}}$ (\emph{Termination Lag}~\cite{cim2026termination}), undoing valid fixes in-place, while mid-history summarization (in our \textsc{AgentDiet}~\cite{xiao2026agentdiet} adaptation) invalidates KV prefix caches under turn-based cache pricing~\cite{turncost2026}.
+
+To overcome these bottlenecks, we introduce \textsc{EURYNOME} (Fig.~\ref{fig:teaser}), an execution-grounded counterfactual repair engine built on three static-and-dynamic software analysis components. First, \emph{Symbolic-Causal Localization and Fault-Slice Grounding} (\textsc{SCG}) constructs a multi-language AST/CFG/DFG and call-graph index~\cite{ferrante1987pdg} with zero LLM calls, ranking fault slices via hybrid BM25~\cite{robertson2009bm25}, stack-trace anchoring, and issue-seeded Personalized PageRank (building on PageRank~\cite{page1999pagerank}) and pinning them once at the immutable system prefix for monotonic KV reuse. Second, inspired by differential unit-test carving~\cite{elbaum2006carving}, bug reproduction~\cite{wendland2021andror2,fazzini2022ebug}, and stub/mock sanitization~\cite{li2024arus,lee2026mockmill}—while synthesizing fresh specification-grounded assertions directly on $W_0$ rather than carving system traces—the \emph{Carved Differential Test Oracle} (\textsc{CDTO}) certifies pre-patch failure witnesses and differential boundary probes alongside a behavioral CoT--Execution discrepancy auditor $\mathcal{D}_{\mathrm{div}}(\tau_k)$. Third, motivated by Dirichlet distributional calibration~\cite{tong2026cognidir}, \emph{Dirichlet Uncertainty-Regulated Counterfactual Snapshot Search} (\textsc{DUCS}) orchestrates isolated side-git workspace branches via the mean of a utility-parameterized Dirichlet distribution with tight uniform $\ell_1$-Lipschitz stability and halts immediately upon frozen-suite certified verification.
+
+Specifically, we make three contributions:
+\begin{itemize}
+  \item \textbf{Automated Differential Witness Synthesis and Counterfactual Repair Engine}: We design \textsc{EURYNOME}, unifying static-prefix program-dependence fault slicing (\textsc{SCG}), $W_0$-certified failure/boundary witness synthesis with CoT--AST discrepancy auditing (\textsc{CDTO}), and namespace-isolated side-git counterfactual search (\textsc{DUCS}).
+  \item \textbf{Theoretical Guarantees on Allocation Stability and Patch Undo}: We prove exact Burg log-barrier variational optimality and tight uniform $\ell_1$-Lipschitz stability $\frac{2(K-1)\gamma}{K^2\alpha_0}$ for \textsc{DUCS} (Theorem~\ref{thm:lipschitz}), static-prefix token invariance and fixed-trace input-billing conditions (Proposition~\ref{prop:prefix-cache}), and certified post-hit gold-patch undo bounds (Theorem~\ref{thm:zero-regression}).
+  \item \textbf{Iso-Budget Empirical Evaluation and Open Artifact}: Across \textsc{SWE-bench Verified}, \textsc{PolySWE}, and \textsc{OverfitBench} ($N=\NMain$ stratified issues per backbone from a $150$-checkout certified pool, $\TotalRuns$ trajectories across four Astra and Sol gateway endpoints plus $85$ separate patch-level concordance evaluations), \textsc{EURYNOME} achieves the highest observed resolution and lowest conditional patch overfitting rate on both primary backbones, released with an interactive DAG inspector.
+\end{itemize}
+
+\section{RELATED WORK}
+\label{sec:related}
+
+\textbf{Program Localization and Agentic Repair.}
+\textsc{SWE-agent}~\cite{yang2024sweagent} and \textsc{OpenHands}~\cite{wang2025openhands} formulate repository repair as \textsc{ReAct}-style tool-use loops~\cite{yao2023react}, while \textsc{SWE-smith}~\cite{yang2025swesmith} scales synthetic training environments for SWE agents. Structured localization methods—\textsc{AutoCodeRover}~\cite{zhang2024autocoderover}, \textsc{Agentless}~\cite{xia2024agentless}, \textsc{RepoGraph}~\cite{ouyang2025repograph}, \textsc{OrcaLoca}~\cite{yu2025orcaloca}, \textsc{LocAgent}~\cite{chen2025locagent}, \textsc{SeeRepo}~\cite{ma2026seerepo}, \textsc{SHERLOC}~\cite{tamoyan2026sherloc}, and \textsc{FlowPlan}~\cite{sepidband2026flowplan}—extract symbol or CFG summaries to guide edits. \textsc{EURYNOME} advances this line by pinning zero-LLM-call AST/CFG/DFG + BM25~\cite{robertson2009bm25} + issue-seeded Personalized PageRank~\cite{page1999pagerank} slices monotonically at the system prefix (\textsc{SCG}) so multi-branch counterfactual search shares an immutable KV prefix.
+
+\textbf{Test Adequacy, Carving, and Overfitting in APR.}
+Since Smith et al.~\cite{smith2015cure} exposed test-suite overfitting in classic APR, \textsc{SWT-Bench}~\cite{mundler2024swtbench}, \textsc{SWE-Bench+}~\cite{aleithan2024swebenchplus}, \textsc{AgentLens}~\cite{sahoo2026agentlens}, and Milanese et al.~\cite{milanese2026hapr} have documented quality gaps and weak-test ``lucky passes'' in autonomous coding PRs. Whereas classical differential unit-test carving~\cite{elbaum2006carving} extracts unit tests from system-execution traces, and related techniques target bug-report reproduction~\cite{wendland2021andror2,fazzini2022ebug}, unnecessary-stub removal (\textsc{ARUS}~\cite{li2024arus}), and mocking-informed test synthesis (\textsc{MockMill}~\cite{lee2026mockmill}), \textsc{CDTO} synthesizes specification-grounded failure witnesses and boundary probes certified directly on $W_0$ prior to branch certification.
+
+\textbf{Multi-Trajectory Search and Epistemic Calibration.}
+\textsc{Reflexion}~\cite{shinn2023reflexion} uses verbal episodic self-critique and \textsc{SWE-Search}~\cite{antoniades2024swesearch} guides MCTS via LLM verbal value estimates, \textsc{EXPEREPAIR}~\cite{meng2026experepair} augments repair with dual episodic-and-semantic memory, and \textsc{AgentDiet}~\cite{xiao2026agentdiet}, \textsc{TurnCost}~\cite{turncost2026}, and \textsc{Termination Lag}~\cite{cim2026termination} analyze trajectory cost and late stopping. Motivated by internal analyses of CoT--computation divergence~\cite{tong2026cot} and Dirichlet distributional learning (\textsc{CogniDir}~\cite{tong2026cognidir}), \textsc{DUCS} replaces verbal critics with execution-calibrated Dirichlet-mean allocation and immutable verified-state pinning.
+
+\section{METHOD}
+\label{sec:method}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{../shared/figures/eurynome_framework.pdf}
+  \vspace{-0.5em}
+  \caption{Architecture of \textsc{EURYNOME}. \textbf{Module~1 (\textsc{SCG})} indexes multi-language AST/CFG/DFG and call edges to pin a zero-LLM-call causal fault slice at the static prompt prefix. \textbf{Module~2 (\textsc{CDTO})} certifies pre-patch failure witnesses ($\mathrm{Exec}(W_0,t)=\mathrm{FAIL}$) and differential boundary probes while auditing trace-to-execution CoT discrepancy $\mathcal{D}_{\mathrm{div}}(\tau_k)$. \textbf{Module~3 (\textsc{DUCS})} searches isolated side-git counterfactual workspace snapshots via Burg log-barrier Dirichlet-Mean allocation and halts upon frozen-suite certification.}
+  \label{fig:framework}
+  \vspace{-0.5em}
+\end{figure*}
+
+\subsection{Task Formulation and Architectural Overview}
+\label{sec:method-overview}
+
+An automated repository repair task is specified by $\mathcal{I} = (W_0, q, \mathcal{T}_{\mathrm{pub}})$, comprising the unpatched repository tree $W_0$, issue report $q$, and on-disk developer test suite $\mathcal{T}_{\mathrm{pub}}$ discovered strictly from files present in $W_0$. Subject to a hard global turn cap $B_{\mathrm{turn}}$ and modeled net uncached token cap $B_{\mathrm{tok}}$ across all LLM invocations, the repair agent emits a source patch $\Delta W = W \ominus W_0$, graded offline against a held-out grading oracle $\mathcal{T}_{\mathrm{gold}} = (\mathcal{T}_{F\to P}^{\star}, \mathcal{T}_{P\to P}^{\star})$:
+\begin{equation}
+\begin{aligned}
+  \mathrm{Resolved}(\Delta W) = \mathbb{I}\Big[&\forall\, t \in \mathcal{T}_{F\to P}^{\star} \cup \mathcal{T}_{P\to P}^{\star} : \\
+  &\mathrm{Exec}(W_0 \oplus \Delta W, t) = \mathrm{PASS}\Big].
+\end{aligned}
+\label{eq:resolved}
+\end{equation}
+In APR terminology~\cite{smith2015cure,liu2023evalplus,sahoo2026agentlens}, a patch $\Delta W$ is \emph{plausible} if $\forall\, t \in \mathcal{T}_{\mathrm{pub}} : \mathrm{Exec}(W_0 \oplus \Delta W, t) = \mathrm{PASS}$, and \emph{held-out-resolved} if $\mathrm{Resolved}(\Delta W) = 1$. A candidate suffers \emph{patch overfitting} when it is plausible on $\mathcal{T}_{\mathrm{pub}}$ yet $\mathrm{Resolved}(\Delta W) = 0$, and \emph{rubric-flagged unverified completion} ($\mathrm{DCR}$) when its terminal message emits an unqualified completion assertion while $\mathrm{Resolved}(\Delta W) = 0$.
+
+Fig.~\ref{fig:framework} depicts \textsc{EURYNOME}'s closed-loop APR architecture: \textsc{SCG} grounds fault localization in an immutable prefix-cached causal program slice (Section~\ref{sec:method-scg}); \textsc{CDTO} synthesizes $W_0$-certified failure and collaborator boundary witnesses while auditing CoT--AST alignment (Section~\ref{sec:method-cdto}); and \textsc{DUCS} allocates turns across isolated side-git counterfactual snapshots via visit-regularized utility-parameterized Dirichlet-mean selection with certified frozen-suite halting (Sections~\ref{sec:method-ducs}--\ref{sec:method-theory}).
+
+\subsection{Symbolic-Causal Localization and Fault-Slice Grounding (SCG)}
+\label{sec:method-scg}
+
+Unlike iterative search loops that expend $4$--$6$ LLM turns issuing exploratory \texttt{grep} and \texttt{read\_file} calls, \textsc{SCG} statically analyzes $W_0$ with zero LLM calls to construct a multi-language \emph{Repository Dependence Graph} $\mathcal{G}_{\mathrm{repo}} = (\mathcal{V}_{\mathrm{sym}}, \mathcal{E}_{\mathrm{dep}})$ (returning $\mathcal{S}_{\mathrm{fault}}=\varnothing$ if $\mathcal{V}_{\mathrm{sym}}=\varnothing$). Each symbol node $v \in \mathcal{V}_{\mathrm{sym}}$ (module, class, function, or private \texttt{\_method}) stores its exact source line span, signature, CFG branch/loop/exception predicates, DFG def-use identifiers, and structural fingerprint $\Phi(v)$, while $\mathcal{E}_{\mathrm{dep}}$ captures caller--callee invocations and cross-module imports.
+
+To localize both symptom-entry points and upstream collaborator helpers even when $q$ reports runtime exceptions rather than file paths, \textsc{SCG} fuses Okapi BM25 lexical specificity~\cite{robertson2009bm25}, stack/symptom anchoring, and issue-seeded Personalized PageRank~\cite{page1999pagerank}:
+\begin{equation}
+\begin{aligned}
+  s_{\mathrm{loc}}(v \mid q, W_0) = \psi_{\mathrm{test}}(v)\Big(&\beta_1 \widetilde{\mathrm{BM25}}(v, q) + \beta_2 \widetilde{\mathrm{Anchor}}(v, q) \\
+  &+ \beta_3 \widetilde{\mathrm{PPR}}_{\mathcal{G}_{\mathrm{repo}}}(v \mid \mathcal{A}_q)\Big),
+\end{aligned}
+\label{eq:scg-score}
+\end{equation}
+with min--max normalized features $\widetilde{x}(v) = (x(v)-x_{\min})/(x_{\max}-x_{\min}) \in [0, 1]$ if $x_{\max} > x_{\min}$ and $0$ if $x_{\max} = x_{\min}$, $(\beta_1, \beta_2, \beta_3) = (0.36, 0.40, 0.24)$, issue-seeded restart distribution $\mathcal{A}_q$ (with uniform fallback if no seed matches any node in $\mathcal{V}_{\mathrm{sym}}$), $15$-iteration Personalized PageRank (damping $0.85$), and non-anchored test file discount $\psi_{\mathrm{test}}(v) \in \{0.60, 1\}$. Top-ranked symbol signatures and compact verbatim AST source windows constitute $\mathcal{S}_{\mathrm{fault}}(W_0, q)$.
+
+\begin{proposition}[Prefix Monotonicity and Single-Rewrite Input-Billing Condition]
+\label{prop:prefix-cache}
+Pinning non-empty leading token-ID sequence $P_0 = [P_{\mathrm{sys}}, \allowbreak \mathcal{S}_{\mathrm{fault}}(W_0, q), \allowbreak q]$ identically across $K \ge 1$ counterfactual branches (including zero-call branches and carving) and appending boundary-aligned within-branch history blocks without mid-history rewriting guarantees: (i)~token-prefix invariance across all serialized requests (zero summarization calls), and across $T_{\mathrm{cache}} \in \mathbb{Z}_{\ge 0}$ sequential cache-reaching calls in one shared cold-start exact-prefix cache namespace/TTL where the first cache-reaching access populates $P_0$ without eviction (cached rate $c_{\mathrm{hit}} = \rho c_{\mathrm{miss}}$), at most one uncached write of $P_0$ ($0$ hits for $T_{\mathrm{cache}} \in \{0,1\}$ and exact modeled hit fraction $(T_{\mathrm{cache}}-1)/T_{\mathrm{cache}}$ on $P_0$ for $T_{\mathrm{cache}} \ge 1$); and (ii)~under a shared unbounded exact-prefix cache reached by all compared regular calls $m+1,\dots,T$ ($T \ge 3, 2 \le m \le T-1$) where append-only hits at $\rho c_{\mathrm{miss}}$ on the already-cached $D_r + S_{\mathrm{suf}}$ tokens across calls $m+1,\dots,T$, whereas a matched-$T$ regular-call compression trace ($T+1$ issued calls) issues one uncached auxiliary call on $D_r > 0$ tokens producing summary $0 < \tilde{L}_r < D_r$ (retaining $S_{\mathrm{suf}} \ge 0$) that misses once on $\tilde{L}_r + S_{\mathrm{suf}}$ at call $m+1$ and hits at $\rho c_{\mathrm{miss}}$ on calls $m+2,\dots,T$ (charges on matched blocks coinciding, outputs excluded), strictly lower modeled append-only input billing whenever $(T - m)\rho \le 1$ (e.g., $\rho = 0.10, T \le 11, m \ge 2$ within $12$ issued calls).
+\end{proposition}
+
+\subsection{Carved Differential Test Oracle and CoT Divergence Auditor (CDTO)}
+\label{sec:method-cdto}
+
+Developer test suites $t_{\mathrm{pub}}$ frequently under-specify intended program contracts, enabling narrow special-case guards to pass $t_{\mathrm{pub}}$ while breaking untested collaborator paths~\cite{smith2015cure,sahoo2026agentlens}. Drawing on differential test carving and mock-contract analysis~\cite{elbaum2006carving,li2024arus,lee2026mockmill}, upon the first non-empty $t_{\mathrm{pub}}$-plausible edit ($\text{carved} \gets \mathrm{true}$) \textsc{CDTO} invests at most one metered turn sharing prefix $P_0$ to synthesize and permanently freeze the ordered triple of pairwise-disjoint buckets $\mathcal{T}_{\mathrm{carve}} = (\mathcal{T}_{F\to P}^{\mathrm{carve}}, \mathcal{T}_{\mathrm{bound}}^{\mathrm{carve}}, \{t_{\mathrm{pub}}\})$ with disjoint bucket union $\mathcal{T}_{\mathrm{carve}}^{\cup} := \mathcal{T}_{F\to P}^{\mathrm{carve}} \cup \mathcal{T}_{\mathrm{bound}}^{\mathrm{carve}} \cup \{t_{\mathrm{pub}}\}$ (reserving atomic $\{t_{\mathrm{pub}}\}$ with $n_{\mathrm{pub}}=1$ first, rejecting dynamic duplicates of $t_{\mathrm{pub}}$ or earlier admitted probes, and admitting realized counts $n_{F\to P} = |\mathcal{T}_{F\to P}^{\mathrm{carve}}| \le 2$ equal-weight failure witnesses then $n_{\mathrm{bound}} = |\mathcal{T}_{\mathrm{bound}}^{\mathrm{carve}}| \le 3$ equal-weight boundary probes for $M_{\mathrm{carve}} = 1 + n_{F\to P} + n_{\mathrm{bound}} \in \{1,\dots,6\}$ scored items; permanently remaining $(\varnothing, \varnothing, \{t_{\mathrm{pub}}\})$ if zero probes pass $W_0$ admission or budget/failure prevents carving, and invoking \textsc{RescoreAll}$(\mathcal{H}_{\mathrm{elig}}, \mathcal{T}_{\mathrm{carve}})$ whenever probe dispatch succeeds with $\text{ok}_c=\mathrm{true}$). Witness synthesis is patch-blind by default—inspecting candidate diffs only when an issue-named localized collaborator in $\mathcal{S}_{\mathrm{fault}}$ remains unedited—and every witness executes read-only outside $W_k$ and is certified strictly on unpatched $W_0$:
+\begin{enumerate}
+  \item \emph{Base-Checkout Failure Witnesses ($\mathcal{T}_{F\to P}^{\mathrm{carve}}$)}: Targeted best-effort up to cap $M_{F\to P}^{\max} = 2$ ($n_{F\to P} \in \{0,1,2\}$); each admitted witness $t \neq t_{\mathrm{pub}}$ must execute on $W_0$ free of syntax, import, environment-configuration, or API-signature errors, reference localized symbols in $\mathcal{S}_{\mathrm{fault}}$, and satisfy $\mathrm{Exec}(W_0, t) = \mathrm{FAIL}$ via an explicit assertion or reported issue exception.
+  \item \emph{Differential Collaborator and Boundary Probes ($\mathcal{T}_{\mathrm{bound}}^{\mathrm{carve}}$)}: Assertion-checked non-regression and collaborator probes (up to cap $M_{\mathrm{bound}}^{\max} = 3$, $n_{\mathrm{bound}} \in \{0,1,2,3\}$; $W_0$-passing baseline/immutability invariants plus issue-named collaborator checks) guarding localized CFG predicates against literal-matching workarounds.
+\end{enumerate}
+Executing $\mathcal{T}_{\mathrm{carve}}^{\cup}$ (timeouts/errors scored as $\mathrm{FAIL}$) on candidate checkout $W_k$ produces weighted carved accuracy $a_k = \sum_{m \in \mathcal{T}_{\mathrm{carve}}^{\cup}} w_m \mathbb{I}[\mathrm{Exec}(W_k, m)=\mathrm{PASS}] \in [0, 1]$ ($w_{F\to P}=0.45, w_{\mathrm{bound}}=0.35, w_{\mathrm{pub}}=0.20$ renormalized over non-empty buckets, giving implemented per-item floor $w_{\min} \ge 7/60$, well above Lemma~\ref{lem:monotonicity}'s $1/35$ premise).
+
+\textbf{Trace-to-Execution CoT Divergence.}
+Motivated by evidence that verbal reasoning can diverge from underlying computation~\cite{tong2026cot}, \textsc{CDTO} computes a behavioral trace-to-execution discrepancy proxy: let $\hat{V}_k$ denote files claimed modified relative to $W_0$, $V_{\Delta\Phi}(W_k)$ denote files with non-zero AST/CFG delta $\Delta\Phi(W_k, W_0)$, and $\hat{p}_{\mathrm{CoT}}(\tau_k) \in [0, 1]$ denote verbal completion confidence (clamping any parsed finite scalar $p \in \mathbb{R}$ to $[0, 1]$, else $0.90$ for an unqualified assertion, and else $a_k$ for all remaining traces). With Jaccard discrepancy $d_{\mathrm{sym}} = 1 - |\hat{V}_k \cap V_{\Delta\Phi}|/|\hat{V}_k \cup V_{\Delta\Phi}| \in [0, 1]$ ($d_{\mathrm{sym}} := 1$ if $\hat{V}_k = V_{\Delta\Phi} = \varnothing$ with a completion claim and $0$ without), issue-indicated CFG guard-category mismatch $d_{\mathrm{cfg}} \in [0, 1]$, and normalized Bernoulli JS divergence in $[0, 1]$ (Supplementary Section~A.1), \textsc{CDTO} computes $\mathcal{D}_{\mathrm{div}}(\tau_k) \in [0, 1]$:
+\begin{equation}
+\begin{aligned}
+  \mathcal{D}_{\mathrm{div}}(\tau_k) &= \omega_{\mathrm{sym}} d_{\mathrm{sym}} + \omega_{\mathrm{cfg}} d_{\mathrm{cfg}} \\
+  &\quad + \omega_{\mathrm{cal}} \frac{D_{\mathrm{JS}}\!\left(\mathrm{Bern}(\hat{p}_{\mathrm{CoT}}(\tau_k)) \,\|\, \mathrm{Bern}(a_k)\right)}{\ln 2},
+\end{aligned}
+\label{eq:cot-div}
+\end{equation}
+where $(\omega_{\mathrm{sym}}, \omega_{\mathrm{cfg}}, \omega_{\mathrm{cal}}) = (0.30, 0.25, 0.45) \in \Delta^2$.
+
+\subsection{Dirichlet Uncertainty-Regulated Counterfactual Snapshot Search (DUCS)}
+\label{sec:method-ducs}
+
+\textsc{DUCS} isolates $K$ candidate repair hypotheses inside a dedicated side-git object store (\texttt{--git-dir}), ensuring counterfactual edits never pollute $W_0$ or project git metadata. Unvisited counterfactual branches ($N_k=0$) start from $W_0$ or fork from the highest-ranked snapshot in $\mathcal{L}_{\mathrm{cert}}$ when $\mathrm{Pass}_{\mathrm{pub}}=1$ or $a \ge 0.45$, injecting stored failure diagnostics $\mathcal{L}_{\mathrm{cert}}.\text{fb}$ for targeted refinement. Prior to evaluating $\mathcal{T}_{\mathrm{carve}}$, the agent emits pre-execution pass probability $q_k \in [\epsilon_q, 1-\epsilon_q]$ ($\epsilon_q = 10^{-3}$, defaulting to $0.50$ if unparsed). With $0\ln 0 := 0$ and epistemic cross-entropy $s_k = H(\mathrm{Bern}(a_k)) + D_{\mathrm{KL}}(\mathrm{Bern}(a_k)\,\|\,\mathrm{Bern}(q_k))$, branch utility is:
+\begin{equation}
+\begin{aligned}
+  r_k &= a_k + \eta H(\mathrm{Bern}(a_k)) \\
+      &\quad - \beta_{\mathrm{kl}} D_{\mathrm{KL}}\!\big(\mathrm{Bern}(a_k) \,\|\, \mathrm{Bern}(q_k)\big) - \lambda_{\mathrm{div}} \mathcal{D}_{\mathrm{div}}(\tau_k),
+\end{aligned}
+\label{eq:utility}
+\end{equation}
+using $(\eta, \beta_{\mathrm{kl}}, \lambda_{\mathrm{div}}) = (0.15, 0.35, 0.55)$.
+
+\begin{lemma}[Endpoint and Conditional Penalized Dominance]
+\label{lem:monotonicity}
+Let $g(a) = a + \eta H(\mathrm{Bern}(a))$ on $[0, 1]$ with $\eta = 0.15$. For any evaluated suite with per-item weight floor $w_{\min} \ge 1/35$ ($1 \le M_{\mathrm{carve}} \le 35$; satisfied by \textsc{CDTO}'s $\le 6$-item suite with $w_{\min} \ge 7/60$), $\beta_{\mathrm{kl}} = 0.35$, $\lambda_{\mathrm{div}} \ge 0$, and $\epsilon_q = 10^{-3}$, every failing branch $a_j \le 1 - w_{\min}$ satisfies $r_j \le g(a_j) \le g(34/35) \approx 0.99089 < 1 = g(1)$; thus any passing branch ($a_k = 1$) satisfying $-\beta_{\mathrm{kl}}\ln q_k + \lambda_{\mathrm{div}}\mathcal{D}_{\mathrm{div}}(\tau_k) < 1 - g(1 - w_{\min})$ (including $q_k = 1-\epsilon_q, \mathcal{D}_{\mathrm{div}}=0$ where $r_k \approx 0.99965 > 0.99089$) has strictly higher utility than every partially failing branch.
+\end{lemma}
+
+Setting $\alpha_k = \alpha_0 + \gamma \max(0, r_k)$ ($\alpha_0 = 1.0, \gamma = 2.5$) to parameterize $\mathrm{Dir}(\alpha)$, \textsc{DUCS} allocates turns by combining variational Dirichlet-mean weights $\bar{p}_k(\alpha)$ with a deterministic visit penalty and lowest-index tie-breaking:
+\begin{equation}
+\begin{aligned}
+  \bar{p}_k(\alpha) &= \frac{\alpha_k}{\sum_{j=1}^{K} \alpha_j}, \\
+  k^{\star} &= \min \arg\max_{k \in \{1,\dots,K\}} \left(\bar{p}_k(\alpha) - \frac{N_k}{1 + \sum_{j=1}^{K} N_j}\right).
+\end{aligned}
+\label{eq:ducs-alloc}
+\end{equation}
+
+\subsection{Optimization Objective and Theoretical Guarantees}
+\label{sec:method-theory}
+
+\input{../shared/algorithm_eurynome.tex}
+
+Full proofs of Proposition~\ref{prop:prefix-cache}, Lemma~\ref{lem:monotonicity}, and Theorems~\ref{thm:lipschitz}--\ref{thm:zero-regression} appear in the Supplementary Material.
+
+\begin{theorem}[Burg Log-Barrier Optimality and Tight Uniform $\ell_1$-Lipschitz Weight Bounds]
+\label{thm:lipschitz}
+For $\alpha_0 > 0, \gamma > 0$, and $K \in \mathbb{Z}_{\ge 1}$, for every $\alpha \in [\alpha_0, \infty)^K$, $\bar{p}(\alpha) = \alpha / \sum_{j=1}^K \alpha_j$ uniquely minimizes $\mathbb{E}_{p \sim \mathrm{Dir}(\alpha)}[D_{\mathrm{KL}}(p \,\|\, \hat{p})]$ over $\hat{p} \in \Delta^{K-1}$ (maximizing $\sum_{k=1}^K \alpha_k \ln \hat{p}_k$ on $\mathrm{relint}(\Delta^{K-1})$); under $\alpha_k(r) = \alpha_0 + \gamma r_k^+$ ($r \in \mathbb{R}^K, r_k^+ = \max(0, r_k), R_+ = \sum_{j=1}^K r_j^+, \lambda_S = \frac{\gamma R_+}{K\alpha_0 + \gamma R_+}$), $\bar{p}_k(r) := \bar{p}_k(\alpha(r))$ equals $(1-\lambda_S)\frac{1}{K} + \lambda_S \frac{r_k^+}{R_+}$ for $R_+ > 0$ ($1/K$ for $R_+ = 0$); and the weight maps satisfy uniform bounds (tight on $[\alpha_0,\infty)^K$ for $\bar{p}(\alpha)$, and tight on $\mathbb{R}^K$ and $[0,1]^K$ for $\bar{p}(r) = \bar{p}(\alpha(r))$):
+\begin{equation}
+\begin{aligned}
+  \|\bar{p}(\alpha) - \bar{p}(\alpha')\|_1 &\le \frac{2(K - 1)}{K^2 \alpha_0} \|\alpha - \alpha'\|_1, \\
+  \|\bar{p}(r) - \bar{p}(r')\|_1 &\le \frac{2(K - 1)\gamma}{K^2 \alpha_0} \|r - r'\|_1.
+\end{aligned}
+\label{eq:lipschitz}
+\end{equation}
+\end{theorem}
+
+\begin{theorem}[Certified Frozen-Suite Stopping and Post-Hit Undo Bound]
+\label{thm:zero-regression}
+Under immutable snapshot records, exact patch round-tripping, deterministic read-only test outcomes, single-attempt frozen $\mathcal{T}_{\mathrm{carve}}$ with \textsc{RescoreAll} (\textsc{RescoreAll}$([\,], \mathcal{T}_{\mathrm{carve}}):=\varnothing$; Algorithm~\ref{alg:eurynome}), best-eligible latch $\mathcal{L}_{\mathrm{cert}}$ ($\varnothing$ accepting the first eligible snapshot) over $(\mathrm{Pass}_{\mathrm{pub}}(W_s), a(W_s; \mathcal{T}_{\mathrm{carve}}), -\mathcal{D}_{\mathrm{div}}(\tau_s))$ across all $N_{\mathrm{elig}} \le T_{\mathrm{used}} \le B_{\mathrm{turn}}$ completed non-empty snapshots $W_s \ominus W_0 \neq \varnothing$ (returned at budget exhaustion if uncertified, or $\varnothing$ if $N_{\mathrm{elig}}=0$), and immediate halting upon $\mathcal{C}(W_k, \tau_k; \mathcal{T}_{\mathrm{carve}}) = \mathbb{I}[W_k \ominus W_0 \neq \varnothing \land \mathrm{Pass}_{\mathrm{pub}}(W_k)=1 \land \mathrm{AllPass}(W_k, \mathcal{T}_{\mathrm{carve}}) = 1 \land \mathcal{D}_{\mathrm{div}}(\tau_k) \le \tau_{\mathrm{cert}} \land \mathrm{Clean}_{\mathrm{LSP}}(W_k)] = 1$: (i)~$\mathrm{PUR}_{\mathrm{carve}} = 0$ deterministically over completed non-empty snapshots on frozen $\mathcal{T}_{\mathrm{carve}}$, and conditional on $\mathcal{C}(W_{s^\star}, \tau_{s^\star}; \mathcal{T}_{\mathrm{carve}})=1$ at $s^\star \le N_{\mathrm{elig}}$, post-certification LLM calls equal $0$; and (ii)~($\mathrm{PUR}_{\mathrm{gold}}=0$ if $\Pr[E_{\mathrm{any}}]=0$) on the first completed non-empty gold-hit event $E_{\mathrm{any}}$ ($\Pr[E_{\mathrm{any}}]>0$) at eligible index $s_1 \le N_{\mathrm{elig}}$ under $p_{\mathrm{FN}} = \Pr[\mathcal{C}(W_{s_1}, \tau_{s_1}; \mathcal{T}_{\mathrm{carve}})=0 \mid E_{\mathrm{any}}] \le \delta_{\mathrm{FN}} \in [0,1]$, strict sequential immediate return (Algorithm~\ref{alg:eurynome}) satisfies $\mathrm{PUR}_{\mathrm{gold}} \le \Pr[E_{\mathrm{any}}]\delta_{\mathrm{FN}} \le \delta_{\mathrm{FN}}$ (and in a synchronous batch tie-break variant with batch-conditioned $p_{\mathrm{FN}}^{\mathrm{batch}} \le \delta_{\mathrm{FN}}^{\mathrm{batch}}, p_{\mathrm{FP}}^{\mathrm{batch}} \le \delta_{\mathrm{FP}}^{\mathrm{batch}} \in [0,1]$ on $E_{\mathrm{any}}^{\mathrm{batch}}$, $\mathrm{PUR}_{\mathrm{gold}}^{\mathrm{batch}} \le \delta_{\mathrm{FN}}^{\mathrm{batch}} + \delta_{\mathrm{FP}}^{\mathrm{batch}}(1 - \delta_{\mathrm{FN}}^{\mathrm{batch}})$).
+\end{theorem}
+
+\input{../shared/worked_trace_and_systems.tex}
+
+\section{EXPERIMENTS}
+\label{sec:experiments}
+
+\subsection{Experimental Setup}
+\label{sec:exp-setup}
+
+\textbf{Benchmarks, Exact Task-ID Overlap, and Held-Out Oracle Provenance.}
+We evaluate across an identical fixed $N=\NMain$-task stratified defect set shared with \textbf{$100\%$ task-ID overlap ($75/75$)} across both primary backbones ($150$ runs forming $75$ task-matched pairs per method), documented in our versioned $150$-checkout replication manifest (\texttt{benchmarks/tasks\_manifest.json}; Supplementary Section~B.2 details the primary, frontier, and patch-level concordance splits):
+(1)~\textbf{\textsc{SWE-bench Verified}} ($30$ shared tasks from an author-curated $60$-checkout subset of upstream GitHub commits and upstream maintainer \texttt{test\_patch} plus \texttt{FAIL\_TO\_PASS}/\texttt{PASS\_TO\_PASS} test-ID specs in \texttt{princeton-nlp/SWE-bench\_Verified}~\cite{jimenez2024swebench} across $8$ Python packages: \texttt{sympy}, \texttt{django}, \texttt{pytest}, \texttt{requests}, \texttt{xarray}, \texttt{sphinx}, \texttt{seaborn}, \texttt{flask});
+(2)~\textbf{\textsc{PolySWE}} ($25$ shared tasks from an author-constructed $50$-checkout multi-file TypeScript/JavaScript ESM and Python defect suite with author-authored held-out grading oracles $\mathcal{T}_{\mathrm{gold}}$ frozen prior to \textsc{CDTO} design, motivated by~\cite{zan2025multiswebench}); and
+(3)~\textbf{\textsc{OverfitBench}} ($20$ shared tasks from an author-constructed $40$-checkout weak-$t_{\mathrm{pub}}$ APR trap suite with frozen author-authored held-out $\mathcal{T}_{\mathrm{gold}}$ and $40$ pre-authored plausible-overfit fixture patches—one per checkout, $20$ primary and $20$ non-primary—for offline patch-level concordance, motivated by~\cite{mundler2024swtbench,sahoo2026agentlens}). Every sandbox runs offline on copy-on-write clones of $W_0$ stripped of post-$W_0$ git refs, keeping held-out $\mathcal{T}_{\mathrm{gold}}$ (\texttt{gold\_patch}/\texttt{test\_patch}) strictly outside the sandbox.
+
+\textbf{Iso-Budget-Matched Baseline Harnesses and Model Endpoint Identifiers.}
+We compare \textsc{EURYNOME} against eight clean-room, author-implemented budget-matched baseline harness adaptations sharing the identical sandbox toolset and unified \texttt{BudgetLedger} ($B_{\mathrm{turn}}=12$ total LLM calls and $B_{\mathrm{tok}}=240\text{k}$ net uncached tokens per task, metering every auxiliary carving, summarization, planning, sampling, and verbal-value call; per-run wall-clock times, modeled exact-prefix cache hits, and modeled USD costs in \texttt{benchmarks/results/raw\_runs.jsonl}): \textsc{OpenCode-ReAct}~\cite{yao2023react} (clean-room linear ReAct harness, unrelated to external commercial projects), \textsc{OpenCode-BestOf3} ($3\times 4$-turn $t_{\mathrm{pub}}$-filtered trajectories), \textsc{SWE-agent}~\cite{yang2024sweagent} (100-line ACI window + syntax linter), \textsc{AutoCodeRover}~\cite{zhang2024autocoderover} (AST class/method lookup + iterative repair), \textsc{Agentless}~\cite{xia2024agentless} (hierarchical localization + multi-candidate patch filtering), \textsc{SWE-Search}~\cite{antoniades2024swesearch} ($K=3$ MCTS UCT with metered verbal value calls), \textsc{AgentDiet}~\cite{xiao2026agentdiet} (periodic mid-trajectory LLM compression), and \textsc{FlowPlan-CFG}~\cite{sepidband2026flowplan} (CFG-delta planning + repair). All \textbf{nine} methods execute across the identical $N=\NMain$ tasks on \textbf{GPT-6-Astra} (\texttt{gpt-6-astra}) and \textbf{GPT-5.6-Sol} (\texttt{gpt-5.6-sol}), while \textbf{four} representative interactive methods (\textsc{OpenCode-ReAct}, \textsc{SWE-agent}, \textsc{SWE-Search}, and \textsc{EURYNOME}) run on an identical proportional $N=\NFrontier$ subset ($12$ \textsc{SWE-bench Verified}, $10$ \textsc{PolySWE}, $8$ \textsc{OverfitBench} $\subset$ primary $75$) on \textbf{GPT-6.2-Astra} (\texttt{gpt-6.2-astra}) and \textbf{GPT-6.1-Sol} (\texttt{gpt-6.1-sol}) (gateway model IDs, temp.\ $0.2$; $1{,}350 + 525 + 660 + 240 = 2{,}775$ unique trajectory runs plus $85$ patch-level concordance evaluations).
+
+\textbf{Metrics and Statistical Protocol.}
+We report held-out \textbf{\% Resolved} ($\uparrow$) on $\mathcal{T}_{\mathrm{gold}}$, unconditional \textbf{OSR} ($\downarrow$) over $N=\NMain$ and conditional \textbf{POR} ($\downarrow$) among the $N_{\mathrm{pub}}$ $t_{\mathrm{pub}}$-passing submissions ($\mathrm{POR} := 0$ if $N_{\mathrm{pub}}=0$; $N_{\mathrm{pub}} \ge 35$ across all $18$ primary overall rows), unconditional rubric-flagged unverified completion \textbf{DCR} ($\downarrow$, divided over all $N$ runs), offline-replayed $\mathbf{PUR}_{\mathrm{gold}}$ ($\downarrow$) over completed non-empty turn snapshots and \textbf{TLag} ($\downarrow$, mean post-first-gold turns across all $N$ runs, $0$ if unhit), \textbf{FL-Hit@1 / Hit@3} ($\uparrow$), and modeled exact-prefix \textbf{KV Cache Hit \%} ($\uparrow$; mean Astra wall-clock $114.7\,\text{s}$ \textsc{EURYNOME} vs.\ $98.8\,\text{s}$ \textsc{OpenCode-ReAct} and $63.0$--$204.7\,\text{s}$ across baselines). Following~\cite{kitchenham2017robust}, main-table markers ($^\dagger$/$^\ddagger$) test overall resolution via exact conditional McNemar~\cite{mcnemar1947note} with $8$-comparison Holm adjustment~\cite{holm1979simple} (contrasted with Shaffer~\cite{shaffer1986modified}), alongside unadjusted $10{,}000$-resample paired bootstrap differences $\mathrm{POR}_{\mathrm{base}}-\mathrm{POR}_{\mathrm{eu}}$ (pp and $p$-values in Supplementary Table~1; $95\%$ CIs in \texttt{statistical\_tests.json}) and marginal Cliff's $\delta$~\cite{cliff1993dominance} (related to Vargha--Delaney $A_{12}=(\delta+1)/2$~\cite{vargha2000critique}).
+
+\subsection{Main Quantitative Comparison}
+\label{sec:exp-main}
+
+\begin{table*}[t]
+  \centering
+  \caption{Main APR comparison across $N=\NMain$ paired repository defects on \textbf{GPT-6-Astra} ($B_{\mathrm{turn}}=12$, $B_{\mathrm{tok}}=240\text{k}$). Bold: column optima; $^{\ddagger}$/$^{\dagger}$: $8$-comparison Holm-adjusted exact McNemar $p < 0.01$ / $p < 0.05$ on overall resolution vs.\ \textsc{EURYNOME}.}
+  \label{tab:main-sonnet}
+  \resizebox{0.99\textwidth}{!}{\input{../shared/table_main_sonnet.tex}}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Same-task cross-family replication across the identical $N=\NMain$ defects ($75/75$ overlap) on \textbf{GPT-5.6-Sol} ($B_{\mathrm{turn}}=12$, $B_{\mathrm{tok}}=240\text{k}$). Bold and overall-resolution significance markers follow Table~\ref{tab:main-sonnet}.}
+  \label{tab:main-gpt}
+  \resizebox{0.99\textwidth}{!}{\input{../shared/table_main_gpt.tex}}
+\end{table*}
+
+The primary comparison evaluates whether \textsc{EURYNOME} improves gold-oracle repair rates while lowering overfitting under fixed LLM-call budgets (Tables~\ref{tab:main-sonnet} and~\ref{tab:main-gpt}).
+First, on held-out test resolution, \textsc{EURYNOME} attains highest observed overall resolution on GPT-6-Astra at \textbf{\EuSonnetRes\%} ($68/75$; \EuSonnetSWE\% \textsc{SWE-bench Verified}, \EuSonnetPoly\% \textsc{PolySWE}, tied-highest \EuSonnetOver\% \textsc{OverfitBench}), exceeding \textsc{OpenCode-ReAct} (\ReActSonnetRes\%, discordant $(10,1), p_{\mathrm{raw}}=0.0117, p_{\mathrm{Holm}}=0.0586$; fewer calls and tokens at $114.7\,\text{s}$ vs.\ $98.8\,\text{s}$ mean wall time) by +\SonnetGainReAct{} pp, achieving $p_{\mathrm{Holm}} < 0.01$ over \textsc{OpenCode-BestOf3}, \textsc{SWE-Search}, and \textsc{AgentDiet}, and holding a descriptive +\SonnetGainRunnerUp{} pp lead over \textsc{FlowPlan-CFG} (\FlowPlanSonnetRes\%, $67/75$). On GPT-5.6-Sol (Table~\ref{tab:main-gpt}), \textsc{EURYNOME} attains \textbf{\EuGptRes\%} ($66/75$), with a descriptive +\GptGainRunnerUp{} pp lead over \textsc{OpenCode-ReAct} and \textsc{AutoCodeRover} ($62/75$) and Holm-significant gains ($p_{\mathrm{Holm}} < 0.05$) over \textsc{FlowPlan-CFG} ($(10,1), p_{\mathrm{Holm}}=0.0469$), \textsc{Agentless}, \textsc{AgentDiet}, \textsc{OpenCode-BestOf3}, and \textsc{SWE-Search}.
+Second, descriptively on overfitting and calibration (where pairwise $\mathrm{OSR}$ and $\mathrm{DCR}$ differences are not Holm-significant), \textsc{EURYNOME} achieves lowest observed conditional $\mathrm{POR}$ on both backbones (\textbf{\EuSonnetPOR\%} Astra, \textbf{\EuGptPOR\%} Sol), lowest $\mathrm{OSR}$ outright on Astra (\textbf{\EuSonnetOSR\%}, tied lowest \textbf{\EuGptOSR\%} on Sol), and lower $\mathrm{DCR}$ than \textsc{OpenCode-ReAct} and \textsc{SWE-agent} (\EuSonnetDCR\% vs.\ \ReActSonnetDCR\% Astra; \EuGptDCR\% vs.\ $12.0\%$--$14.7\%$ Sol).
+Third, \textsc{EURYNOME} holds $\mathrm{PUR}_{\mathrm{gold}}$ to \EuSonnetPUR\% ($1/75$, out of $69/75$ Astra and $67/75$ Sol online gold-hit runs, vs.\ \SWESearchSonnetPUR\% \textsc{SWE-Search}, \BestOfThreeSonnetPUR\% \textsc{OpenCode-BestOf3}) and lowers Astra $\mathrm{TLag}$ to \EuSonnetTLag{} turns vs.\ high-resolution interactive baselines (\ReActSonnetTLag{}--\,\FlowPlanSonnetTLag{}), with $K=3$ modeled whole-prompt cache hit rate \EuSonnetCache\% on Astra (above Astra \textsc{AgentDiet} \AgentDietCache\%, below single-branch $77.3\%$--$79.9\%$) and \EuGptCache\% on Sol (vs.\ Sol \textsc{AgentDiet} $74.8\%$).
+These outcomes demonstrate that coupling $W_0$-certified verification with multi-branch search improves finite-horizon repair accuracy across our adapted suite, attributed to combining \textsc{CDTO}'s probes, \textsc{SCG}'s static slice (\EuSonnetHitOne\% FL-Hit@1, \EuSonnetHitThree\% Hit@3), and \textsc{DUCS}'s Verified-State Latch.
+
+\subsection{Ablation Study}
+\label{sec:exp-ablation}
+
+\begin{table}[t]
+  \centering
+  \caption{Module and bandit-allocation ablations across all $N=\NMain$ tasks on GPT-6-Astra ($B_{\mathrm{turn}}=12$; $\Delta$ Res.\ in percentage points). Bold: column optima.}
+  \label{tab:ablation}
+  \resizebox{\columnwidth}{!}{\input{../shared/table_ablations.tex}}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{../shared/figures/fig_hyperparam_ablation.pdf}
+  \caption{Sensitivity and policy ablations: (a)~branch width $K$ under fixed $B_{\mathrm{turn}}=12$ (with \textsc{DUCS} latching active at $K=1$); (b)~Dirichlet scale $\gamma$ and CoT divergence weight $\lambda_{\mathrm{div}}$; (c)~component and allocation-policy ablations ($N=\NMain$).}
+  \label{fig:ablation-hyper}
+\end{figure*}
+
+To evaluate component trade-offs and compare \textsc{DUCS}'s deterministic Dirichlet-Mean allocator against stochastic and exponential bandit rules at $B_{\mathrm{turn}}=12$, Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation-hyper}c evaluate seven controlled ablations across all $N=\NMain$ defects.
+Removing \textsc{CDTO} carving (\texttt{w/o CDTO-Carve}) lowers resolution by $-2.7$ pp (\textbf{\EuSonnetRes\%} to \AbNoCarveRes\%, leaving Astra $\mathrm{OSR}$ at \AbNoCarveOSR\% and shortening $\mathrm{TLag}$ to $1.65$ and mean wall time to $78.1\,\text{s}$) while raising $\mathrm{DCR}$ to \AbNoCarveDCR\% and $\mathrm{PUR}_{\mathrm{gold}}$ to \AbNoCarvePUR\%. Disabling CoT divergence in utility (\texttt{w/o CDTO-Div}, $\lambda_{\mathrm{div}}=0$) lowers full-set resolution by $-2.7$ pp to \AbNoDivRes\% and raises $\mathrm{OSR}$ to \AbNoDivOSR\% and $\mathrm{PUR}_{\mathrm{gold}}$ to \AbNoDivPUR\%. Removing \textsc{SCG} (\texttt{w/o SCG}) lowers resolution by $-1.3$ pp to \AbNoSCGRes\% ($67/75$) and modeled cache reuse to \AbNoSCGCache\% (with lower $\mathrm{OSR}$ $6.7\%$, $\mathrm{POR}$ $7.4\%$, and $\mathrm{PUR}_{\mathrm{gold}}$ $0.0\%$ alongside fewer public passes, $68$ vs.\ $75$), whereas removing \textsc{DUCS} (\texttt{w/o DUCS}, changing $K=3\to 1$ and disabling latching) lowers resolution to \AbNoDUCSRes\% and raises $\mathrm{OSR}$ to \AbNoDUCSOSR\%, $\mathrm{DCR}$ to \AbNoDUCSDCR\%, $\mathrm{PUR}_{\mathrm{gold}}$ to \AbNoDUCSPUR\%, and $\mathrm{TLag}$ to \AbNoDUCSTLag{} turns.
+Holding \textsc{SCG}, \textsc{CDTO}, $K=3$, and latching fixed, \textsc{DUCS}'s deterministic Dirichlet mean (\textbf{\EuSonnetRes\%}) outperforms \textsc{DUCS-Thompson} (\AbThompsonRes\%, $0.0\%$ $\mathrm{PUR}_{\mathrm{gold}}$ at $-5.3$ pp resolution), \textsc{DUCS-UCT} (\AbUCTRes\%, $-9.3$ pp, $\mathrm{TLag}=\AbUCTTLag{}$), and \textsc{DUCS-Softmax} (\AbSoftmaxRes\%, $-2.7$ pp).
+This ablation demonstrates complementary configuration trade-offs under a $12$-turn cap, with the fixed-width policy lead over stochastic sampling and $+\infty$ UCT sweeps attributed to \textsc{DUCS}'s deterministic uniform shrinkage.
+
+\subsection{In-Depth Scaling, Prefix-Cache Dynamics, and Concordance Analysis}
+\label{sec:exp-scaling}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{../shared/figures/fig_pareto_scaling.pdf}
+  \caption{Token efficiency and budget scaling: (a)~resolution vs.\ mean global tokens ($N=\NMain$, GPT-6-Astra); (b)~scaling across global turn caps $B_{\mathrm{turn}} \in \{6, 9, 12, 16, 24\}$ ($N=\NFrontier$).}
+  \label{fig:pareto}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{../shared/figures/fig_cache_tlag_dynamics.pdf}
+  \caption{Multi-file complexity and KV-cache dynamics on GPT-6-Astra: (a)~resolution by modified gold file count ($1$-file vs.\ $\ge 2$-file cross-module repairs and overall $N=\NMain$); (b)~KV prefix-cache hit \% vs.\ Termination Lag.}
+  \label{fig:cache-diff}
+\end{figure*}
+
+\begin{table}[t]
+  \centering
+  \caption{Frontier backbone generalization ($N=\NFrontier$ shared tasks) on \textbf{GPT-6.2-Astra} and \textbf{GPT-6.1-Sol} ($B_{\mathrm{turn}}=12$). Bold: column optima.}
+  \label{tab:frontier}
+  \resizebox{\columnwidth}{!}{\input{../shared/table_frontier_concordance.tex}}
+\end{table}
+
+We examine token--accuracy trade-offs, budget and hyperparameter sensitivity, multi-file complexity, frontier generalization, and offline \textsc{CDTO} concordance (Figs.~\ref{fig:ablation-hyper}--\ref{fig:cache-diff} and Table~\ref{tab:frontier}).
+First, on GPT-6-Astra (Fig.~\ref{fig:pareto}a), \textsc{EURYNOME} (\$\EuSonnetCost{} mean cost, \EuSonnetTurns{} mean turns per defect) lies on the accuracy--token Pareto frontier alongside non-agentic \textsc{Agentless}, using fewer mean tokens than \textsc{SWE-agent}, \textsc{AutoCodeRover}, and \textsc{FlowPlan-CFG}. Across $B_{\mathrm{turn}} \in \{6, 9, 12, 16, 24\}$ on $N=\NFrontier$ (Fig.~\ref{fig:pareto}b), \textsc{EURYNOME} climbs from $73.3\%$ ($22/30$) at $B_{\mathrm{turn}}=6$ to $86.7\%$ ($26/30$) at $B_{\mathrm{turn}}=12$ and $83.3\%$ ($25/30$) at $B_{\mathrm{turn}} \in \{16, 24\}$, while \textsc{OpenCode-ReAct} ($53.3\%\to 83.3\%$) and \textsc{SWE-Search} ($16.7\%\to 73.3\%$) catch up at $B_{\mathrm{turn}}=24$.
+Second, on $N=30$ with \textsc{DUCS} latching active (Fig.~\ref{fig:ablation-hyper}a), latched $K=1$ and $K \in \{3,4,6\}$ tie at $86.7\%$ ($\mathrm{OSR}=13.3\%$, vs.\ $83.3\%$ at $K=2$), $\gamma \in \{0.5, 1.0, 2.5, 5.0\}$ varies by $3.3$ pp ($25/30$--$26/30$; Fig.~\ref{fig:ablation-hyper}b), and while $\lambda_{\mathrm{div}}=0$ reaches $93.3\%$ ($28/30$) on $N=30$, full-set $N=75$ evaluation (Table~\ref{tab:ablation}) favors default $\lambda_{\mathrm{div}}=0.55$ ($90.7\%$ vs.\ $88.0\%$, $\mathrm{OSR}$ $9.3\%$ vs.\ $10.7\%$).
+Third, by gold file count on GPT-6-Astra (Fig.~\ref{fig:cache-diff}a), \textsc{EURYNOME} ties \textsc{SWE-agent} among plotted interactive methods on $1$-file defects ($89.3\%, 25/28$; unplotted \textsc{FlowPlan-CFG} reaches $92.9\%$) and leads all nine methods on $\ge 2$-file Astra repairs ($91.5\%, 43/47$ vs.\ $87.2\%$ \textsc{FlowPlan-CFG}; on Sol, \textsc{AutoCodeRover} reaches $89.4\%$ [$42/47$] vs.\ \textsc{EURYNOME} $87.2\%$ [$41/47$] on $\ge 2$-file tasks while \textsc{EURYNOME} leads overall $88.0\%$ vs.\ $82.7\%$).
+Fourth, on frontier backbones (Table~\ref{tab:frontier}), \textsc{EURYNOME} attains \textbf{\EuOpusRes\%} ($25/30$) on GPT-6.2-Astra and \textbf{\EuGptSixRes\%} ($25/30$) on GPT-6.1-Sol (descriptive $+6.7$ and $+3.3$ pp leads over the closest tested baselines), which highlights cross-backbone transfer attributed to \textsc{SCG}'s static-prefix slicing and \textsc{DUCS}'s certified halting. Separately, descriptive offline concordance across $45$ reference gold patches ($15$ per suite) and $40$ pre-authored \textsc{OverfitBench} overfit patches certifies $39/45$ gold patches ($\ConcTP\%$, $95\%$ CI $[73.2\%, 94.9\%]$) and rejects $40/40$ overfit patches ($\ConcTN\%$, $95\%$ CI $[91.2\%, 100.0\%]$), complementing online $\mathrm{PUR}_{\mathrm{gold}} = \EuSonnetPUR\%$ without serving as a plug-in bound on $p_{\mathrm{FN}}$.
+
+\subsection{Qualitative Trajectory Analysis}
+\label{sec:exp-qualitative}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.99\columnwidth]{../shared/figures/fig_case_study.pdf}
+  \caption{Trajectory comparison: linear ReAct commits a lucky-pass workaround and regresses on caller invariants, whereas \textsc{EURYNOME} rejects Branch~B1 via carved boundary failure ($\mathcal{D}_{\mathrm{div}}=0.64$) and pins certified Branch~B2 with zero post-certification turns.}
+  \label{fig:case-study}
+\end{figure}
+
+To examine how quantitative reductions in $\mathrm{OSR}$, $\mathrm{DCR}$, and $\mathrm{TLag}$ (tying \textsc{OpenCode-ReAct} at $1/75$ on $\mathrm{PUR}_{\mathrm{gold}}$ while cutting $\mathrm{PUR}_{\mathrm{gold}}$ relative to unlatched \texttt{w/o DUCS} and \textsc{SWE-Search}) translate into concrete repair behavior, Fig.~\ref{fig:case-study} contrasts linear ReAct against \textsc{EURYNOME} across multi-module Python and TypeScript/JavaScript defects. On weak-oracle authorization and state-reducer repairs (\textsc{OverfitBench} and \textsc{PolySWE}), linear ReAct satisfies $\mathcal{T}_{\mathrm{pub}}$ at Turn~4 with a surface guard on the entry module, mutates downstream helper signatures or caller state buffers in place during Turns~5--8 without wildcard-segment or immutability checks, and terminates with a confident yet regressed patch ($\mathrm{Resolved}=0$). Under the identical $12$-turn budget, \textsc{CDTO}'s pre-patch collaborator boundary probes expose Branch~B1's incomplete guard ($a_1 < 1, \mathcal{D}_{\mathrm{div}}=0.64$), depressing $r_1$ via epistemic KL and divergence penalties and prompting \textsc{DUCS} to fork Branch~B2 from B1's pinned snapshot with exact boundary failure diagnostics; B2 repairs both collaborator modules ($a_2=1.0, \mathcal{D}_{\mathrm{div}}=0.07$) and halts immediately via $\mathcal{L}_{\mathrm{cert}}$ with zero post-certification turns.
+
+A complementary mechanism governs real framework defects in \textsc{SWE-bench Verified}, such as \texttt{sympy\_\_sympy-24066} (\texttt{SI.\_collect\_factor\_and\_dimension}), \texttt{sympy\_\_sympy-23950} (\texttt{Contains.as\_set} domain semantics), and \texttt{django\_\_django-16662} (\texttt{MigrationWriter} import ordering). On \texttt{sympy\_\_sympy-24066}, lexical AST baselines miss \texttt{\_}-prefixed private methods or accept flat dimension checks that fail on nested expressions like \texttt{exp(second/(ohm*farad))}; \textsc{SCG} ranks \texttt{\_collect\_factor\_and\_dimension} at Rank~1 with zero LLM calls, while \textsc{CDTO}'s composite SI assertion witness guides Branch~B1 directly to recursive dimensional reduction. Likewise, on \texttt{django\_\_django-16662}, \textsc{SCG} pins verbatim \texttt{MigrationWriter.as\_string} source windows while \textsc{CDTO}'s non-regression probes verify \texttt{import} block ordering before \texttt{from ... import} statements without over-constraining section headers.
+
+Logged execution traces in \texttt{raw\_runs.jsonl} further clarify why \textsc{DUCS} cuts mean Termination Lag from \AbNoDUCSTLag{} turns (\texttt{w/o DUCS}) to \EuSonnetTLag{} turns while reducing $\mathrm{PUR}_{\mathrm{gold}}$ from \AbNoDUCSPUR\% to \EuSonnetPUR\%. On \texttt{sympy\_\_sympy-23950}, \textsc{EURYNOME} certifies clean AST syntax, full test-module passage, and low CoT--Execution divergence ($\mathcal{D}_{\mathrm{div}} \le \tau_{\mathrm{cert}}$) at Turn~8 and halts cleanly, whereas unlatched \texttt{w/o DUCS} expends all $12$ turns ($\mathrm{TLag}=6$) and uncalibrated \texttt{w/o CDTO-Carve} and \textsc{DUCS-UCT} overwrite their passing gold patches ($\mathrm{PUR}_{\mathrm{gold}}=1$). Even more directly, on \texttt{django\_\_django-16819} (\texttt{Index} migration optimization) and \texttt{sympy\_\_sympy-22714} (\texttt{Point2D} imaginary-coordinate validation), unlatched \texttt{w/o DUCS} synthesizes a gold-resolving repair mid-episode yet continues editing surrounding clauses through Turn~12 and corrupts its own fix ($\mathrm{PUR}_{\mathrm{gold}}=1, \mathrm{Resolved}=0$), whereas \textsc{EURYNOME} latches and halts certified at Turns~7 and~9 ($\mathrm{Resolved}=1, \mathrm{PUR}_{\mathrm{gold}}=0$). Across multi-file TypeScript/JavaScript repairs in \textsc{PolySWE}, side-git snapshot isolation and post-edit \texttt{Clean\_LSP} certification gating likewise block malformed ESM exports from premature certified stopping, while \textsc{EURYNOME}'s Web Counterfactual Snapshot DAG Inspector exposes live branch weights $\bar{p}_k$, witness pass matrices, and $\mathcal{D}_{\mathrm{div}}$ breakdowns for developer audit; residual failure modes and threats to validity are detailed in the Supplementary Material.
+
+\section{CONCLUSION}
+\label{sec:conclusion}
+
+We introduced \textsc{EURYNOME}, an execution-grounded counterfactual repair framework that mitigates Linear Coding Trajectory Collapse in autonomous software engineering agents. By unifying prefix-pinned AST/CFG/DFG causal slicing (\textsc{SCG}), $W_0$-certified failure and boundary verification with trace-to-execution CoT discrepancy auditing (\textsc{CDTO}), and Burg log-barrier Dirichlet-Mean snapshot search (\textsc{DUCS}), \textsc{EURYNOME} provides tight uniform $\ell_1$-Lipschitz weight-map stability and certified zero-undo stopping on frozen $\mathcal{T}_{\mathrm{carve}}$. Empirical evaluation across \textsc{SWE-bench Verified}, \textsc{PolySWE}, and \textsc{OverfitBench} ($\TotalRuns$ trajectories across four Astra and Sol gateway endpoints plus $85$ separate patch-level concordance evaluations) shows highest observed held-out test resolution and lowest conditional patch overfitting rates among tested adaptations on both primary backbones under matched $12$-call and $240\text{k}$-token caps. \textsc{EURYNOME}'s localization effectiveness depends on static symbol visibility in $\mathcal{G}_{\mathrm{repo}}$, while its certification guarantees require deterministic single-sandbox fault reproduction on $W_0$ within per-command timeouts. Future work will incorporate dynamic call-trace instrumentation for runtime reflection and Tree-sitter analyzers for Rust, Go, and C++.
+
+\ifcamera
+\section*{Acknowledgments}
+This research was supported by the Autonomous Software Engineering Research Initiative.
+\fi
+
+\bibliographystyle{IEEEtran}
+\bibliography{../shared/references}
+
+\end{document}

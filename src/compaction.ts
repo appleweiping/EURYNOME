@@ -1,10 +1,10 @@
 /**
- * compaction.ts — context-window compaction planner for WEIPING_WHALE.
+ * compaction.ts — context-window compaction planner for EURYNOME.
  *
- * Ported from CodeWhale's compaction design. Rather than blindly truncating,
- * we PIN messages worth keeping verbatim (recent tail, errors, patches, working-
- * set file mentions) and only summarize the rest. Tool-call/tool-result pairs
- * are kept together so the transcript stays valid for the provider.
+ * Rather than blindly truncating, we PIN messages worth keeping verbatim
+ * (recent tail, errors, patches, working-set file mentions) and only summarize
+ * the rest. Tool-call/tool-result pairs are kept together so the transcript
+ * stays valid for the provider.
  */
 import type { Message } from "./llm/deepseek.js";
 

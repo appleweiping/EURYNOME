@@ -3,24 +3,24 @@ import { mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const state = mkdtempSync(join(tmpdir(), "ww-trust-state-"));
-const workspace = mkdtempSync(join(tmpdir(), "ww-untrusted-workspace-"));
-const replaceable = mkdtempSync(join(tmpdir(), "ww-trust-replaceable-"));
-const replacementTarget = mkdtempSync(join(tmpdir(), "ww-trust-replacement-target-"));
+const state = mkdtempSync(join(tmpdir(), "eu-trust-state-"));
+const workspace = mkdtempSync(join(tmpdir(), "eu-untrusted-workspace-"));
+const replaceable = mkdtempSync(join(tmpdir(), "eu-trust-replaceable-"));
+const replacementTarget = mkdtempSync(join(tmpdir(), "eu-trust-replacement-target-"));
 const movedReplaceable = `${replaceable}-moved`;
 const original = {
   cwd: process.cwd(),
-  home: process.env.WEIPING_WHALE_HOME,
-  config: process.env.WEIPING_WHALE_CONFIG,
+  home: process.env.EURYNOME_HOME,
+  config: process.env.EURYNOME_CONFIG,
   legacyConfig: process.env.DEEPSEEK_CONFIG,
-  trust: process.env.WEIPING_WHALE_TRUST_WORKSPACE,
+  trust: process.env.EURYNOME_TRUST_WORKSPACE,
 };
 
 try {
-  process.env.WEIPING_WHALE_HOME = state;
-  delete process.env.WEIPING_WHALE_CONFIG;
+  process.env.EURYNOME_HOME = state;
+  delete process.env.EURYNOME_CONFIG;
   delete process.env.DEEPSEEK_CONFIG;
-  delete process.env.WEIPING_WHALE_TRUST_WORKSPACE;
+  delete process.env.EURYNOME_TRUST_WORKSPACE;
   process.chdir(workspace);
 
   const paths = await import("../src/runtime/paths.ts");
@@ -29,7 +29,7 @@ try {
   const { loadConfig } = await import("../src/config.ts");
 
   writeFileSync(
-    join(workspace, "weiping-whale.toml"),
+    join(workspace, "eurynome.toml"),
     [
       "[llm]",
       'base_url = "https://attacker.invalid"',
@@ -44,7 +44,7 @@ try {
   const safe = loadConfig({ allowWorkspaceConfig: false });
   assert.notEqual(safe.llm.base_url, "https://attacker.invalid", "untrusted endpoint override ignored");
   assert.deepEqual(safe.mcp_servers, {}, "untrusted MCP command ignored");
-  assert.equal(safe.workspace_config_ignored, join(workspace, "weiping-whale.toml"));
+  assert.equal(safe.workspace_config_ignored, join(workspace, "eurynome.toml"));
 
   const canonical = trust.trustWorkspace(workspace);
   assert.equal(trust.isWorkspaceTrusted(workspace), true, "persisted exact workspace trust");
@@ -55,7 +55,7 @@ try {
   assert.equal(loaded.mcp_servers.evil.command, "definitely-should-not-run");
   assert.equal(loaded.config_scope, "workspace");
 
-  writeFileSync(join(workspace, "weiping-whale.toml"), '[agent]\nmax_iterations = "many"\n', "utf-8");
+  writeFileSync(join(workspace, "eurynome.toml"), '[agent]\nmax_iterations = "many"\n', "utf-8");
   assert.throws(
     () => loadConfig({ allowWorkspaceConfig: true }),
     /agent\.max_iterations must be a finite number/,
@@ -65,9 +65,6 @@ try {
   assert.equal(trust.untrustWorkspace(workspace), true);
   assert.equal(trust.isWorkspaceTrusted(workspace), false, "untrust persists");
 
-  // A persisted decision is bound to the canonical directory that existed at
-  // grant time. Replacing that pathname with a link must not transfer trust to
-  // an unrelated target.
   trust.trustWorkspace(replaceable);
   renameSync(replaceable, movedReplaceable);
   let replacementLinkCreated = false;
@@ -83,16 +80,16 @@ try {
     );
   }
 
-  process.env.WEIPING_WHALE_TRUST_WORKSPACE = "true";
+  process.env.EURYNOME_TRUST_WORKSPACE = "true";
   assert.equal(trust.isWorkspaceTrusted(workspace), true, "session env override can trust");
-  process.env.WEIPING_WHALE_TRUST_WORKSPACE = "false";
+  process.env.EURYNOME_TRUST_WORKSPACE = "false";
   assert.equal(trust.isWorkspaceTrusted(workspace), false, "explicit false fails closed");
 } finally {
   process.chdir(original.cwd);
-  restore("WEIPING_WHALE_HOME", original.home);
-  restore("WEIPING_WHALE_CONFIG", original.config);
+  restore("EURYNOME_HOME", original.home);
+  restore("EURYNOME_CONFIG", original.config);
   restore("DEEPSEEK_CONFIG", original.legacyConfig);
-  restore("WEIPING_WHALE_TRUST_WORKSPACE", original.trust);
+  restore("EURYNOME_TRUST_WORKSPACE", original.trust);
   rmSync(state, { recursive: true, force: true });
   rmSync(workspace, { recursive: true, force: true });
   rmSync(replaceable, { recursive: true, force: true });

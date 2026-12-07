@@ -32,7 +32,7 @@ const ORIENTATION_FILES = new Set([
 ]);
 
 const SKIP_SEGMENTS = new Set([
-  ".git", ".weiping-whale", "node_modules", "vendor", "target", "dist", "build",
+  ".git", ".eurynome", "node_modules", "vendor", "target", "dist", "build",
   ".next", ".cache", ".venv", "venv", "__pycache__", "coverage",
 ]);
 

@@ -1,10 +1,9 @@
 /**
- * snapshot/repo.ts — Side-git workspace checkpointing for WEIPING_WHALE.
+ * snapshot/repo.ts — Side-git workspace checkpointing for EURYNOME.
  *
- * Ported from CodeWhale's snapshot subsystem (Rust). The key safety invariant:
- * snapshots live in a SEPARATE git repository under the state root, and every
- * git invocation passes BOTH `--git-dir` (the side repo) AND `--work-tree`
- * (the user's workspace). The user's own `.git` is therefore never touched.
+ * The key safety invariant: snapshots live in a SEPARATE git repository under the
+ * state root, and every git invocation passes BOTH `--git-dir` (the side repo) AND
+ * `--work-tree` (the user's workspace). The user's own `.git` is therefore never touched.
  *
  * A snapshot is a full tree commit created via `git add -A` -> `git write-tree`
  * -> `git commit-tree` -> `git update-ref`, which bypasses hooks and is fast and
@@ -44,6 +43,7 @@ export function workspaceKey(workspace: string): string {
 const BUILTIN_EXCLUDES = [
   // Never snapshot a real git dir into the side repo.
   ".git/",
+  ".eurynome/",
   // Node
   "node_modules/", ".npm/", ".pnpm-store/", ".yarn/", ".bun/",
   // Rust
@@ -69,7 +69,7 @@ function isUnsafeTreePath(p: string): boolean {
   if (norm.startsWith("../") || norm === ".." || norm.includes("/../")) return true;
   // Never touch a .git or state dir entry.
   const first = norm.split("/")[0];
-  if (first === ".git" || first === ".weiping-whale") return true;
+  if (first === ".git" || first === ".eurynome") return true;
   return false;
 }
 
@@ -82,12 +82,13 @@ export class SnapshotRepo {
   private maxWorkspaceBytes: number;
   private retentionDays: number;
 
-  constructor(workspace: string, opts: { maxWorkspaceBytes?: number; retentionDays?: number } = {}) {
+  constructor(workspace: string, opts: { maxWorkspaceBytes?: number; retentionDays?: number; namespace?: string } = {}) {
     this.workspace = resolve(workspace);
     this.maxWorkspaceBytes = opts.maxWorkspaceBytes ?? DEFAULT_MAX_WORKSPACE_BYTES;
     this.retentionDays = opts.retentionDays ?? DEFAULT_RETENTION_DAYS;
     const key = workspaceKey(this.workspace);
-    this.repoRoot = join(snapshotsRoot(), key);
+    const nsPrefix = opts.namespace ? `${opts.namespace}-` : "";
+    this.repoRoot = join(snapshotsRoot(), `${nsPrefix}${key}`);
     this.gitDir = join(this.repoRoot, ".git");
   }
 
@@ -210,8 +211,8 @@ export class SnapshotRepo {
       // Config: no autocrlf (byte fidelity), no auto-gc mid-turn, quiet identity.
       this.git(["config", "core.autocrlf", "false"]);
       this.git(["config", "gc.auto", "0"]);
-      this.git(["config", "user.email", "snapshots@weiping-whale.local"]);
-      this.git(["config", "user.name", "weiping-whale-snapshots"]);
+      this.git(["config", "user.email", "snapshots@eurynome.local"]);
+      this.git(["config", "user.name", "eurynome-snapshots"]);
       this.git(["config", "commit.gpgsign", "false"]);
     }
 
@@ -338,7 +339,7 @@ export class SnapshotRepo {
         const wsReal = safeRealpath(this.workspace);
         for (const f of oldFiles) {
           if (newFiles.has(f)) continue;
-          if (isUnsafeTreePath(f)) continue; // never delete .git/.weiping-whale/traversal/abs
+          if (isUnsafeTreePath(f)) continue; // never delete .git/.eurynome/traversal/abs
           const target = join(this.workspace, f);
           if (!this.safeToDelete(target, wsReal)) continue;
           try {

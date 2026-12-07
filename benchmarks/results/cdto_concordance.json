@@ -1,0 +1,10 @@
+{
+  "gold_total": 45,
+  "gold_certified": 39,
+  "offline_gold_cert_rate": 0.8667,
+  "offline_gold_noncert_rate": 0.1333,
+  "overfit_total": 40,
+  "overfit_rejected": 40,
+  "offline_overfit_reject_rate": 1.0,
+  "offline_overfit_false_accept_rate": 0.0
+}

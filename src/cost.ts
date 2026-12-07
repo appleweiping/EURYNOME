@@ -1,5 +1,5 @@
 /**
- * cost.ts — live cost + prefix-cache tracking for WEIPING_WHALE.
+ * cost.ts — live cost + prefix-cache tracking for EURYNOME.
  *
  * DeepSeek bills cache-hit input tokens far cheaper than cache-miss tokens, so
  * we track hits/misses separately and surface a footer chip whose color warns

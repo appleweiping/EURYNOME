@@ -1,38 +1,41 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, readFileSync, symlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, existsSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const a = await import("../src/prompts/assemble.ts");
 
-// Constitution loads and contains the authority hierarchy.
+// Constitution loads and contains the EURYNOME authority hierarchy.
 const c = a.loadConstitution();
 assert.ok(c.length > 1000, "constitution should be substantial");
-assert.match(c, /CONSTITUTION OF WEIPING_WHALE/, "has title");
-assert.match(c, /Hierarchy of Law/, "has hierarchy article");
+assert.match(c, /CONSTITUTION OF EURYNOME/, "has title");
+assert.match(c, /Hierarchy of Authority/, "has hierarchy article");
 
-// Zone ordering: static -> volatile. Handoff must come after instructions and memory.
+// Zone ordering: static -> volatile. Handoff must come after instructions, SCG slice, and memory.
 const prompt = a.assembleSystemPrompt({
   runtimeGuidance: "RUNTIME_GUIDANCE_MARKER",
   projectInstructions: [{ source: "AGENTS.md", content: "PROJECT_RULE_MARKER" }],
   repositoryMap: "REPOSITORY_MAP_MARKER",
+  faultSlice: "SCG_FAULT_SLICE_MARKER",
   memory: "MEMORY_MARKER",
   handoff: "HANDOFF_MARKER",
 });
 const iGuide = prompt.indexOf("RUNTIME_GUIDANCE_MARKER");
 const iInst = prompt.indexOf("PROJECT_RULE_MARKER");
 const iMap = prompt.indexOf("REPOSITORY_MAP_MARKER");
+const iSlice = prompt.indexOf("SCG_FAULT_SLICE_MARKER");
 const iMem = prompt.indexOf("MEMORY_MARKER");
 const iHand = prompt.indexOf("HANDOFF_MARKER");
 assert.ok(iGuide < iInst, "guidance before instructions");
 assert.ok(iInst < iMap, "instructions before repository map");
-assert.ok(iMap < iMem, "repository map before memory");
+assert.ok(iMap < iSlice, "repository map before SCG fault slice");
+assert.ok(iSlice < iMem, "SCG fault slice before memory");
 assert.ok(iMem < iHand, "memory before handoff (handoff most-volatile, last)");
 assert.match(prompt, /<instructions source="AGENTS.md">/, "instructions wrapped");
 
 // Handoff round-trip + project instruction discovery in a temp workspace.
-const ws = mkdtempSync(join(tmpdir(), "ww-prompt-ws-"));
-const outside = mkdtempSync(join(tmpdir(), "ww-prompt-outside-"));
+const ws = mkdtempSync(join(tmpdir(), "eu-prompt-ws-"));
+const outside = mkdtempSync(join(tmpdir(), "eu-prompt-outside-"));
 try {
   writeFileSync(join(ws, "AGENTS.md"), "follow the house style", "utf-8");
   writeFileSync(join(outside, "outside.md"), "EXTERNAL_SECRET_INSTRUCTION", "utf-8");
@@ -45,8 +48,8 @@ try {
   const p = a.writeHandoff(ws, "## Open Issues\n- thing");
   assert.ok(existsSync(p), "handoff file written");
   assert.match(a.readHandoff(ws), /Open Issues/, "handoff read back");
-  // handoff lives under .weiping-whale, not the repo root.
-  assert.match(p.replace(/\\/g, "/"), /\.weiping-whale\/handoff\.md$/, "handoff path under state dir");
+  // handoff lives under .eurynome, not the repo root.
+  assert.match(p.replace(/\\/g, "/"), /\.eurynome\/handoff\.md$/, "handoff path under state dir");
 } finally {
   rmSync(ws, { recursive: true, force: true });
   rmSync(outside, { recursive: true, force: true });

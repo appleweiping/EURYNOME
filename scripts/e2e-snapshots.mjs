@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // Point the state root at a temp dir so we don't pollute the real one.
-const stateHome = mkdtempSync(join(tmpdir(), "ww-snap-state-"));
-process.env.WEIPING_WHALE_HOME = stateHome;
+const stateHome = mkdtempSync(join(tmpdir(), "eu-snap-state-"));
+process.env.EURYNOME_HOME = stateHome;
 
 // Run under tsx so the TypeScript source imports resolve.
 const mod = await import("../src/snapshot/manager.ts");

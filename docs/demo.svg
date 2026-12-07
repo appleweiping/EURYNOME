@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1267" height="1136" viewBox="0 0 1267 1136">
+<rect width="100%" height="100%" rx="8" fill="#1a1b26"/>
+<circle cx="20" cy="18" r="6" fill="#f7768e"/><circle cx="40" cy="18" r="6" fill="#e0af68"/><circle cx="60" cy="18" r="6" fill="#9ece6a"/>
+<text x="633.5" y="22" text-anchor="middle" fill="#a9b1d6" opacity="0.8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">eurynome --cwd ~/slugify-demo   (SCG + CDTO + DUCS)</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#c0caf5">
+<text x="16" y="56" xml:space="preserve"></text>
+<text x="16" y="74" xml:space="preserve">  <tspan fill="#7aa2f7" font-weight="bold">EURYNOME</tspan>  <tspan opacity="0.6">v1.0.0</tspan></text>
+<text x="16" y="92" xml:space="preserve">  <tspan opacity="0.6">────────────────────────────────────────────────────────────</tspan></text>
+<text x="16" y="110" xml:space="preserve">  <tspan opacity="0.6">model</tspan>     <tspan fill="#9ece6a">claude-sonnet-4-6</tspan></text>
+<text x="16" y="128" xml:space="preserve">  <tspan opacity="0.6">thinking</tspan>   <tspan fill="#e0af68">enabled, high</tspan></text>
+<text x="16" y="146" xml:space="preserve">  <tspan opacity="0.6">routing</tspan>    fixed</text>
+<text x="16" y="164" xml:space="preserve">  <tspan opacity="0.6">cwd</tspan>       ~/slugify-demo</text>
+<text x="16" y="182" xml:space="preserve">  <tspan opacity="0.6">tools</tspan>     15 total, 0 MCP</text>
+<text x="16" y="200" xml:space="preserve">  <tspan opacity="0.6">────────────────────────────────────────────────────────────</tspan></text>
+<text x="16" y="218" xml:space="preserve">  <tspan opacity="0.6">Type / or \ for commands, /help for help, /exit to quit.</tspan></text>
+<text x="16" y="236" xml:space="preserve"></text>
+<text x="16" y="254" xml:space="preserve"><tspan opacity="0.6">session: demo</tspan></text>
+<text x="16" y="272" xml:space="preserve">path: ~/.eurynome/sessions/demo.json</text>
+<text x="16" y="290" xml:space="preserve"><tspan fill="#7aa2f7" font-weight="bold">━━ </tspan>test.mjs fails, find the bug and fix it</text>
+<text x="16" y="308" xml:space="preserve"><tspan opacity="0.6">thinking...</tspan></text>
+<text x="16" y="326" xml:space="preserve"><tspan fill="#e0af68">tool</tspan> scg_localize_faults <tspan opacity="0.6">{"query":"test.mjs slugify trailing dash failure","top_k":4}</tspan></text>
+<text x="16" y="344" xml:space="preserve"><tspan opacity="0.6">  scg_localize_faults </tspan><tspan fill="#9ece6a" opacity="0.6">done</tspan> in 17ms</text>
+<text x="16" y="362" xml:space="preserve"><tspan opacity="0.6">thinking round 2...</tspan></text>
+<text x="16" y="380" xml:space="preserve"><tspan fill="#e0af68">tool</tspan> execute_bash <tspan opacity="0.6">{"command":"node test.mjs"}</tspan></text>
+<text x="16" y="398" xml:space="preserve"><tspan opacity="0.6">  execute_bash </tspan><tspan fill="#f7768e" opacity="0.6">failed</tspan> in 74ms</text>
+<text x="16" y="416" xml:space="preserve"><tspan opacity="0.6">thinking round 3...</tspan></text>
+<text x="16" y="434" xml:space="preserve"><tspan fill="#e0af68">tool</tspan> ducs_branch_control <tspan opacity="0.6">{"action":"fork","name":"canonical-edge-trim","hypothesis":"Trim leading/trailing separator runs via ^-+|-+$ after no...</tspan></text>
+<text x="16" y="452" xml:space="preserve"><tspan opacity="0.6">  ducs_branch_control </tspan><tspan fill="#9ece6a" opacity="0.6">done</tspan> in 21ms</text>
+<text x="16" y="470" xml:space="preserve"><tspan opacity="0.6">thinking round 4...</tspan></text>
+<text x="16" y="488" xml:space="preserve"><tspan fill="#e0af68">tool</tspan> read_file <tspan opacity="0.6">{"path":"src/slugify.mjs"}</tspan></text>
+<text x="16" y="506" xml:space="preserve"><tspan opacity="0.6">  read_file </tspan><tspan fill="#9ece6a" opacity="0.6">done</tspan> in 1ms</text>
+<text x="16" y="524" xml:space="preserve"><tspan opacity="0.6">thinking round 5...</tspan></text>
+<text x="16" y="542" xml:space="preserve"><tspan fill="#e0af68">tool</tspan> edit_file <tspan opacity="0.6">{"path":"src/slugify.mjs","old_string":"    .replace(/[^a-z0-9]+/g, \"-\");","new_string":"    .replace(/[^a-z0-9]+/g...</tspan></text>
+<text x="16" y="560" xml:space="preserve"><tspan opacity="0.6">  edit_file </tspan><tspan fill="#9ece6a" opacity="0.6">done</tspan> in 2ms</text>
+<text x="16" y="578" xml:space="preserve"><tspan opacity="0.6">thinking round 6...</tspan></text>
+<text x="16" y="596" xml:space="preserve"></text>
+<text x="16" y="614" xml:space="preserve"><tspan font-weight="bold">EURYNOME</tspan></text>
+<text x="16" y="632" xml:space="preserve">SCG localized `src/slugify.mjs::slugify`; `node test.mjs` fails because slugify("Hello, World!") returns "hello-world-".</text>
+<text x="16" y="650" xml:space="preserve">Forked DUCS counterfactual branch `B2 (canonical-edge-trim)`: collapsing non-alphanumeric runs leaves edge hyphens untrimmed.</text>
+<text x="16" y="668" xml:space="preserve"></text>
+<text x="16" y="686" xml:space="preserve">Prepared patch 23aae804 stripping leading and trailing hyphen runs (`/^-+|-+$/g`).</text>
+<text x="16" y="704" xml:space="preserve">Review with /patches, then /apply 23aae804.</text>
+<text x="16" y="722" xml:space="preserve"></text>
+<text x="16" y="740" xml:space="preserve"><tspan opacity="0.6">└ </tspan><tspan fill="#e0af68">$0.0005 · 9.4k tok · cache 79%</tspan></text>
+<text x="16" y="758" xml:space="preserve"><tspan fill="#7aa2f7" font-weight="bold">━━ </tspan>/apply 23aae804</text>
+<text x="16" y="776" xml:space="preserve">Applied patch 23aae804 to ~/slugify-demo/src/slugify.mjs</text>
+<text x="16" y="794" xml:space="preserve"><tspan fill="#7aa2f7" font-weight="bold">━━ </tspan>run the tests again and verify carved boundary probes</text>
+<text x="16" y="812" xml:space="preserve"><tspan opacity="0.6">thinking...</tspan></text>
+<text x="16" y="830" xml:space="preserve"><tspan fill="#e0af68">tool</tspan> cdto_verify_witnesses <tspan opacity="0.6">{"predicted_confidence":0.95,"witnesses":[{"id":"W_pub_suite","kind":"fail_to_pass","command":"node test.mjs","descri...</tspan></text>
+<text x="16" y="848" xml:space="preserve"><tspan opacity="0.6">  cdto_verify_witnesses </tspan><tspan fill="#9ece6a" opacity="0.6">done</tspan> in 211ms</text>
+<text x="16" y="866" xml:space="preserve"><tspan opacity="0.6">thinking round 2...</tspan></text>
+<text x="16" y="884" xml:space="preserve"><tspan fill="#e0af68">tool</tspan> execute_bash <tspan opacity="0.6">{"command":"node test.mjs"}</tspan></text>
+<text x="16" y="902" xml:space="preserve"><tspan opacity="0.6">  execute_bash </tspan><tspan fill="#9ece6a" opacity="0.6">done</tspan> in 80ms</text>
+<text x="16" y="920" xml:space="preserve"><tspan opacity="0.6">thinking round 3...</tspan></text>
+<text x="16" y="938" xml:space="preserve"></text>
+<text x="16" y="956" xml:space="preserve"><tspan font-weight="bold">EURYNOME</tspan></text>
+<text x="16" y="974" xml:space="preserve">CDTO certified all witnesses (a_k = 1.00, boundary probe PASS). Ran `node test.mjs`: 2 tests passed</text>
+<text x="16" y="992" xml:space="preserve"></text>
+<text x="16" y="1010" xml:space="preserve"><tspan fill="#7aa2f7" font-weight="bold">━━ </tspan><tspan opacity="0.6">└ </tspan><tspan fill="#9ece6a">$0.0007 · 16.6k tok · cache 85%</tspan></text>
+<text x="16" y="1028" xml:space="preserve">/snapshots</text>
+<text x="16" y="1046" xml:space="preserve">1be8783da858  2026-12-06 17:56:10  post-turn:2</text>
+<text x="16" y="1064" xml:space="preserve">1b41385eef94  2026-12-06 17:56:10  pre-turn:2</text>
+<text x="16" y="1082" xml:space="preserve">e5b1e1d58fba  2026-12-06 17:56:09  post-turn:1</text>
+<text x="16" y="1100" xml:space="preserve">5558398c33c5  2026-12-06 17:56:09  pre-turn:1</text>
+<text x="16" y="1118" xml:space="preserve"><tspan fill="#7aa2f7" font-weight="bold">━━ </tspan>/exit</text>
+</g>
+</svg>

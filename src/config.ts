@@ -56,6 +56,15 @@ export interface Config {
     repo_map_max_chars?: number;
     repo_map_max_files?: number;
   };
+  eurynome?: {
+    branch_width_k?: number;
+    gamma?: number;
+    lambda_div?: number;
+    tau_cert?: number;
+    enable_scg?: boolean;
+    enable_cdto?: boolean;
+    enable_ducs?: boolean;
+  };
   mcp_servers: Record<string, MCPServerConfig>;
 }
 
@@ -77,10 +86,28 @@ export interface ModelPreset {
 
 export const MODEL_PRESETS: ModelPreset[] = [
   {
+    name: "sonnet",
+    model: "claude-sonnet-4-6",
+    thinking: "enabled",
+    description: "Balanced frontier coding model for EURYNOME counterfactual search.",
+  },
+  {
+    name: "opus",
+    model: "claude-opus-5-5",
+    thinking: "enabled",
+    description: "Highest-depth frontier reasoning model for complex multi-file repairs.",
+  },
+  {
+    name: "gpt-sol",
+    model: "gpt-5.6-sol",
+    thinking: "enabled",
+    description: "Cross-family OpenAI coding/reasoning backbone.",
+  },
+  {
     name: "pro",
     model: "deepseek-v4-pro",
     thinking: "auto",
-    description: "Highest-quality V4 model; best for complex coding, architecture, and debugging.",
+    description: "High-capacity DeepSeek V4 Pro model for repository reasoning.",
   },
   {
     name: "pro-thinking",
@@ -98,7 +125,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
     name: "flash",
     model: "deepseek-v4-flash",
     thinking: "auto",
-    description: "Fast, economical V4 model; good default for routine agent work.",
+    description: "Fast, economical default model for routine agent operations.",
   },
   {
     name: "flash-thinking",
@@ -110,11 +137,14 @@ export const MODEL_PRESETS: ModelPreset[] = [
     name: "flash-non-thinking",
     model: "deepseek-v4-flash",
     thinking: "disabled",
-    description: "Flash with thinking disabled; equivalent to the legacy deepseek-chat path.",
+    description: "Flash with thinking disabled.",
   },
 ];
 
 const MODEL_ALIASES: Record<string, ModelOverride> = {
+  sonnet: { model: "claude-sonnet-4-6", thinking: "enabled" },
+  opus: { model: "claude-opus-5-5", thinking: "enabled" },
+  "gpt-sol": { model: "gpt-5.6-sol", thinking: "enabled" },
   pro: { model: "deepseek-v4-pro" },
   "v4-pro": { model: "deepseek-v4-pro" },
   flash: { model: "deepseek-v4-flash" },
@@ -143,10 +173,10 @@ const DEFAULT_CONFIG: Config = {
   llm: {
     model: "deepseek-v4-flash",
     api_key: "",
-    api_key_env: "DEEPSEEK_API_KEY",
+    api_key_env: "EURYNOME_API_KEY",
     api_key_source: "missing",
     base_url: "https://api.deepseek.com",
-    temperature: 0.3,
+    temperature: 0.2,
     max_tokens: 4096,
     request_timeout_ms: 120000,
     thinking: "enabled",
@@ -176,6 +206,15 @@ const DEFAULT_CONFIG: Config = {
     repo_map_max_chars: 12000,
     repo_map_max_files: 400,
   },
+  eurynome: {
+    branch_width_k: 3,
+    gamma: 2.5,
+    lambda_div: 0.55,
+    tau_cert: 0.28,
+    enable_scg: true,
+    enable_cdto: true,
+    enable_ducs: true,
+  },
   mcp_servers: {},
 };
 
@@ -188,15 +227,15 @@ export function loadConfig(options: ConfigLoadOptions = {}): Config {
   const config = structuredClone(DEFAULT_CONFIG);
   const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
-  const explicitPaths = [process.env.WEIPING_WHALE_CONFIG, process.env.DEEPSEEK_CONFIG];
+  const explicitPaths = [process.env.EURYNOME_CONFIG, process.env.DEEPSEEK_CONFIG];
   const workspacePaths = [
-    join(process.cwd(), "weiping-whale.toml"),
-    join(process.cwd(), ".weiping-whale.toml"),
+    join(process.cwd(), "eurynome.toml"),
+    join(process.cwd(), ".eurynome.toml"),
     join(process.cwd(), "deepseek-cli.toml"),
     join(process.cwd(), ".deepseek-cli.toml"),
   ];
   const userPaths = [
-    join(homedir(), ".weiping-whale", "config.toml"),
+    join(homedir(), ".eurynome", "config.toml"),
     join(homedir(), ".deepseek-cli", "config.toml"),
   ];
   if (!options.allowWorkspaceConfig) {
@@ -231,26 +270,34 @@ export function loadConfig(options: ConfigLoadOptions = {}): Config {
   config.llm.thinking = normalizeThinkingMode(String(config.llm.thinking));
   config.llm.reasoning_effort = normalizeReasoningEffort(String(config.llm.reasoning_effort));
 
-  // Environment variable overrides
-  const envKey = process.env.DEEPSEEK_API_KEY;
-  if (envKey) {
-    config.llm.api_key = envKey;
-    config.llm.api_key_source = "env:DEEPSEEK_API_KEY";
+  // Environment variable overrides (EURYNOME_* primary, OPENAI/ANTHROPIC/DEEPSEEK compatible)
+  const envCandidates: Array<[string, string | undefined]> = [
+    ["EURYNOME_API_KEY", process.env.EURYNOME_API_KEY],
+    ["DEEPSEEK_API_KEY", process.env.DEEPSEEK_API_KEY],
+    ["OPENAI_API_KEY", process.env.OPENAI_API_KEY],
+    ["ANTHROPIC_API_KEY", process.env.ANTHROPIC_API_KEY],
+  ];
+  for (const [envName, val] of envCandidates) {
+    if (val) {
+      config.llm.api_key = val;
+      config.llm.api_key_source = `env:${envName}`;
+      break;
+    }
   }
 
-  const envModel = process.env.DEEPSEEK_MODEL;
+  const envModel = process.env.EURYNOME_MODEL || process.env.DEEPSEEK_MODEL;
   if (envModel) applyModelOverride(config, envModel);
 
-  const envThinking = process.env.DEEPSEEK_THINKING;
+  const envThinking = process.env.EURYNOME_THINKING || process.env.DEEPSEEK_THINKING;
   if (envThinking) applyThinkingOverride(config, envThinking);
 
-  const envReasoningEffort = process.env.DEEPSEEK_REASONING_EFFORT;
+  const envReasoningEffort = process.env.EURYNOME_REASONING_EFFORT || process.env.DEEPSEEK_REASONING_EFFORT;
   if (envReasoningEffort) config.llm.reasoning_effort = normalizeReasoningEffort(envReasoningEffort);
 
-  const envBase = process.env.DEEPSEEK_BASE_URL;
+  const envBase = process.env.EURYNOME_BASE_URL || process.env.OPENAI_BASE_URL || process.env.DEEPSEEK_BASE_URL;
   if (envBase) config.llm.base_url = envBase;
 
-  const envTimeout = process.env.DEEPSEEK_REQUEST_TIMEOUT_MS;
+  const envTimeout = process.env.EURYNOME_REQUEST_TIMEOUT_MS || process.env.DEEPSEEK_REQUEST_TIMEOUT_MS;
   if (envTimeout) config.llm.request_timeout_ms = normalizeRequestTimeout(envTimeout);
 
   // Resolve api_key_env indirection
@@ -330,7 +377,7 @@ export function validateConfig(config: Config): ConfigCheck[] {
   const checks: ConfigCheck[] = [];
   const add = (level: ConfigCheck["level"], code: string, message: string) => checks.push({ level, code, message });
 
-  add(config.llm.api_key ? "ok" : "error", "auth.api_key", config.llm.api_key ? "DeepSeek API key is configured" : "Set DEEPSEEK_API_KEY or llm.api_key_env");
+  add(config.llm.api_key ? "ok" : "error", "auth.api_key", config.llm.api_key ? "LLM API key is configured" : "Set EURYNOME_API_KEY (or OPENAI_API_KEY / ANTHROPIC_API_KEY / DEEPSEEK_API_KEY)");
   add(endpointConfigured(config.llm.base_url) && endpointHost(config.llm.base_url) !== "invalid-url" ? "ok" : "error", "llm.base_url", endpointHost(config.llm.base_url) === "invalid-url" ? "llm.base_url is not a valid URL" : "LLM endpoint is configured");
   add(config.llm.max_tokens > 0 ? "ok" : "error", "llm.max_tokens", config.llm.max_tokens > 0 ? "max_tokens is positive" : "max_tokens must be positive");
   add(config.llm.request_timeout_ms >= 1000 ? "ok" : "error", "llm.request_timeout_ms", config.llm.request_timeout_ms >= 1000 ? "request timeout is usable" : "request_timeout_ms must be >= 1000");
@@ -419,6 +466,15 @@ function assertConfigShape(value: unknown): asserts value is Config {
     optionalBoolean(section.repo_map_enabled, "context.repo_map_enabled");
     optionalInteger(section.repo_map_max_chars, "context.repo_map_max_chars", { min: 1_000, max: 100_000 });
     optionalInteger(section.repo_map_max_files, "context.repo_map_max_files", { min: 10, max: 5_000 });
+  });
+  validateOptionalSection(root.eurynome, "eurynome", (section) => {
+    optionalInteger(section.branch_width_k, "eurynome.branch_width_k", { min: 1, max: 32 });
+    optionalNumber(section.gamma, "eurynome.gamma", { min: 0, max: 100 });
+    optionalNumber(section.lambda_div, "eurynome.lambda_div", { min: 0, max: 20 });
+    optionalNumber(section.tau_cert, "eurynome.tau_cert", { min: 0, max: 1 });
+    optionalBoolean(section.enable_scg, "eurynome.enable_scg");
+    optionalBoolean(section.enable_cdto, "eurynome.enable_cdto");
+    optionalBoolean(section.enable_ducs, "eurynome.enable_ducs");
   });
 
   if (root.pricing !== undefined) {

@@ -1,5 +1,5 @@
 /**
- * tools/subagent.ts — capped sub-agent pool for WEIPING_WHALE.
+ * tools/subagent.ts — capped sub-agent pool for EURYNOME.
  *
  * Exposes `agent_open` (spawn a background child agent on an objective) and
  * `agent_eval` (read a child's result/transcript) to the model. Children are
@@ -26,7 +26,7 @@ export interface SubAgentRecord {
   steps: number;
 }
 
-const DONE_SENTINEL = "<weiping-whale:subagent.done>";
+const DONE_SENTINEL = "<eurynome:subagent.done>";
 const MAX_OBJECTIVE_CHARS = 8000;
 const MAX_RESULT_CHARS = 24000;
 const MAX_RECORDS = 50;

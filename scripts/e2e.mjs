@@ -6,9 +6,9 @@ import { join } from "node:path";
 
 const node = process.execPath;
 const cli = join(process.cwd(), "dist", "index.js");
-const homeDir = mkdtempSync(join(tmpdir(), "weiping-whale-home-"));
-const configDir = mkdtempSync(join(tmpdir(), "weiping-whale-config-"));
-const outboxDir = mkdtempSync(join(tmpdir(), "weiping-whale-memory-outbox-"));
+const homeDir = mkdtempSync(join(tmpdir(), "eurynome-home-"));
+const configDir = mkdtempSync(join(tmpdir(), "eurynome-config-"));
+const outboxDir = mkdtempSync(join(tmpdir(), "eurynome-memory-outbox-"));
 const configPath = join(configDir, "config.toml");
 const mcpConfigPath = join(configDir, "mcp-config.toml");
 const mcpEnvReport = join(configDir, "mcp-env-report.json");
@@ -67,7 +67,7 @@ function json(args, options) {
 try {
   const version = run(["--version"]);
   assert.equal(version.status, 0, version.error?.message || version.stderr || version.stdout);
-  assert.match(version.stdout, /0\.5\.0/);
+  assert.match(version.stdout, /1\.0\.0/);
 
   const doctor = json(["--doctor"]);
   assert.equal(doctor.ok, true);
@@ -138,9 +138,9 @@ try {
   assert.equal(mcpEnv.saw_agentmemory_secret, false);
   assert.equal(mcpEnv.saw_explicit_allowed, true);
 
-  const workspaceDir = mkdtempSync(join(tmpdir(), "weiping-whale-workspace-"));
+  const workspaceDir = mkdtempSync(join(tmpdir(), "eurynome-workspace-"));
   try {
-    writeFileSync(join(workspaceDir, "deepseek-cli.toml"), "[agent]\nworkspace = \".\"\n");
+    writeFileSync(join(workspaceDir, "eurynome.toml"), "[agent]\nworkspace = \".\"\n");
     const cwdDoctor = json(["--cwd", workspaceDir, "--doctor"]);
     assert.equal(cwdDoctor.cwd, workspaceDir);
   } finally {
@@ -153,6 +153,8 @@ try {
       "/sessions 5",
       "/doctor",
       "/tools",
+      "/branches",
+      "/carve",
       "/mcp status",
       "/memory save",
       "/patches",
@@ -176,6 +178,9 @@ try {
   assert.equal(interactive.status, 0, interactive.stderr || interactive.stdout || interactive.error?.message);
   assert.match(interactive.stdout, /session: e2e-session/);
   assert.match(interactive.stdout, /Tools/);
+  assert.match(interactive.stdout, /scg_localize_faults/);
+  assert.match(interactive.stdout, /cdto_verify_witnesses/);
+  assert.match(interactive.stdout, /ducs_branch_control/);
   assert.match(interactive.stdout, /builtin_tools/);
   assert.match(interactive.stderr + interactive.stdout, /saved session summary/);
   assert.match(interactive.stdout, /No pending file patches/);
@@ -194,7 +199,7 @@ try {
   assert.equal(resumed.status, 0, resumed.stderr || resumed.stdout || resumed.error?.message);
   assert.match(resumed.stdout, /session: e2e-session/);
 
-  const sessionDir = join(homeDir, ".weiping-whale", "sessions");
+  const sessionDir = join(homeDir, ".eurynome", "sessions");
   mkdirSync(sessionDir, { recursive: true });
   writeFileSync(join(sessionDir, "broken.json"), "{not-json", "utf8");
   const sessionsWithCorruptFile = run([], { input: "/sessions 20\n/exit\n" });
