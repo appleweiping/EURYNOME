@@ -8,12 +8,12 @@ Everything documented here is also reachable from `/help` inside the interactive
 eurynome                                        # Interactive REPL in the current repository
 eurynome -t "localize and fix failing tests"    # One-shot autonomous repair task
 eurynome --cwd path/to/repo                     # Operate on an external repository
-eurynome --model sonnet                         # Presets: sonnet, opus, gpt-sol, pro, flash, auto
-eurynome --model opus --thinking max -t "audit multi-file race condition"
+eurynome --model gpt-6-astra                    # OpenAI-compatible model ID or built-in preset
+eurynome --model gpt-6.2-astra --thinking max -t "audit multi-file race condition"
 eurynome --inspector --port 7878                # Launch Web Counterfactual Snapshot DAG & CDTO Inspector
 eurynome --serve --port 7878                    # Start REPL + local HTTP/SSE & DAG runtime API
-eurynome --session bugfix-42 -t "start repair"  # Named persistent session
-eurynome --resume bugfix-42                     # Resume session by ID or unique prefix
+eurynome --session bugfix-auth -t "start repair" # Named persistent session
+eurynome --resume bugfix-auth                   # Resume session by ID or unique prefix
 eurynome --last                                 # Resume most recent session
 eurynome --doctor [--json]                      # Inspect config, auth source, paths, LSP & MCP health
 eurynome --models                               # List built-in model presets and aliases
@@ -71,7 +71,7 @@ Configuration precedence (first match wins):
 
 ```toml
 [llm]
-model = "sonnet"                        # sonnet, opus, gpt-sol, pro, flash, auto, or raw model ID
+model = "gpt-6-astra"                   # Any OpenAI-compatible model ID or built-in preset alias
 api_key_env = "EURYNOME_API_KEY"
 base_url = "https://api.deepseek.com"   # Any OpenAI-compatible /v1 endpoint
 

@@ -3,14 +3,14 @@
 benchmarks/run_experiments.py — Multi-Key Concurrent Real-GT Benchmark Runner & Offline Grader.
 
 Executes:
-  - Wave 1 (main): 150 tasks x 9 methods x 2 backbones (claude-sonnet-4-6, gpt-5.6-sol)
-  - Wave 2 (ablation): Stratified 75 tasks (30 SWE-bench + 25 PolySWE + 20 OverfitBench) x 7 ablations
-    on claude-sonnet-4-6 (plus full EURYNOME reference on the exact same 75 tasks)
-  - Wave 3 (scaling): Stratified 45 tasks x hyperparameter sweeps (K, gamma, lambda_div, B_turn)
-  - Wave 4 (frontier): Stratified 45 tasks x frontier backbones (claude-opus-5-5, gpt-6.1-sol)
+  - Wave 1 (main): 75 stratified tasks x 9 methods x 2 primary backbones (gpt-6-astra, gpt-5.6-sol)
+  - Wave 2 (ablation): Identical 75 tasks (30 SWE-bench Verified + 25 PolySWE + 20 OverfitBench) x 7 ablations
+    on gpt-6-astra (paired against full EURYNOME on the exact same 75 tasks)
+  - Wave 3 (scaling): Nested 30-task stratified subset x budget and sensitivity sweeps
+  - Wave 4 (frontier): Nested 30-task stratified subset x frontier backbones (gpt-6.2-astra, gpt-6.1-sol)
     comparing OpenCode-ReAct, SWE-agent, SWE-Search, and EURYNOME
-  - Wave 5 (concordance): Empirical validation of Theorem 2's CDTO certification concordance
-    (1 - delta_FN on gold patches, 1 - delta_FP on overfitted patches)
+  - Wave 5 (concordance): Offline patch-level validation of CDTO certification concordance across
+    45 reference gold patches and 40 pre-authored OverfitBench overfitted fixture patches
 
 Strict Secret Hygiene:
   - Reads credentials ONLY from /tmp/.eurynome_eval_secret.json (outside repo).

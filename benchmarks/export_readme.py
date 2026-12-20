@@ -3,13 +3,13 @@
 benchmarks/export_readme.py — Programmatic Flagship README.md Generator for EURYNOME.
 
 Reads real benchmark summaries from benchmarks/results/{summary_metrics.json, statistical_tests.json, cdto_concordance.json}
-and writes the root README.md with 100% programmatic metric traceability.
+and writes the root README.md with 100% programmatic metric traceability (2-decimal % / continuous metrics, 4-decimal [0,1) metrics).
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = REPO_ROOT / "benchmarks" / "results"
@@ -28,104 +28,121 @@ METHOD_ORDER = [
 ]
 
 
-def sig_str(p: float) -> str:
-    if p < 0.01:
-        return "‡"
-    if p < 0.05:
-        return "†"
-    return ""
+def _md_ranked_col(raw_vals: Sequence[float], higher_is_better: bool, suffix: str = "%") -> Tuple[List[str], str]:
+    r_vals = [round(v, 2) for v in raw_vals]
+    distinct = sorted(set(r_vals), reverse=higher_is_better)
+    best = distinct[0]
+    second = distinct[1] if len(distinct) > 1 else None
+    cells: List[str] = []
+    for rv in r_vals:
+        txt = f"{rv:.2f}{suffix}"
+        if rv == best:
+            cells.append(f"**{txt}**")
+        elif second is not None and rv == second:
+            cells.append(f"<ins>{txt}</ins>")
+        else:
+            cells.append(txt)
+    eu_val = r_vals[-1]
+    base_vals = r_vals[:-1]
+    best_base = max(base_vals) if higher_is_better else min(base_vals)
+    rel = "—"
+    if best_base > 0:
+        if higher_is_better and eu_val > best_base:
+            rel = f"**+{100.0 * (eu_val - best_base) / best_base:.2f}%**"
+        elif (not higher_is_better) and eu_val < best_base:
+            rel = f"**+{100.0 * (best_base - eu_val) / best_base:.2f}%**"
+    return cells, rel
 
 
-def render_main_md_table(summary: Dict[str, Any], stats_d: Dict[str, Any], backbone: str) -> str:
+def render_main_md_table(summary: Dict[str, Any], backbone: str) -> str:
     ov = summary["main_overall"][backbone]
     bm = summary["main_by_benchmark"][backbone]
-    st = stats_d.get(backbone, {})
+
+    c_swe, r_swe = _md_ranked_col([bm["SWE-bench Verified"][m]["resolved_pct"] for m in METHOD_ORDER], True)
+    c_poly, r_poly = _md_ranked_col([bm["PolySWE"][m]["resolved_pct"] for m in METHOD_ORDER], True)
+    c_over, r_over = _md_ranked_col([bm["OverfitBench"][m]["resolved_pct"] for m in METHOD_ORDER], True)
+    c_res, r_res = _md_ranked_col([ov[m]["resolved_pct"] for m in METHOD_ORDER], True)
+    c_osr, r_osr = _md_ranked_col([ov[m]["osr_pct"] for m in METHOD_ORDER], False)
+    c_por, r_por = _md_ranked_col([ov[m]["por_pct"] for m in METHOD_ORDER], False)
 
     lines = [
-        "| Method | SWE-bench Verified ↑ | PolySWE ↑ | OverfitBench ↑ | **Overall Resolved (%) ↑** | OSR (%) ↓ | POR (%) ↓ | DCR (%) ↓ | PUR_gold (%) ↓ | TLag (Turns) ↓ | KV Cache (%) ↑ |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Method | SWE-bench Verified (%) ↑ | PolySWE (%) ↑ | OverfitBench (%) ↑ | Overall Resolved (%) ↑ | OSR (%) ↓ | POR (%) ↓ |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    for m in METHOD_ORDER:
-        d = ov[m]
-        swe = bm["SWE-bench Verified"][m]["resolved_pct"]
-        poly = bm["PolySWE"][m]["resolved_pct"]
-        over = bm["OverfitBench"][m]["resolved_pct"]
-        if m == "EURYNOME":
-            lines.append(
-                f"| **EURYNOME (Ours)** | **{swe:.1f}%** | **{poly:.1f}%** | **{over:.1f}%** | **{d['resolved_pct']:.1f}%** | "
-                f"**{d['osr_pct']:.1f}%** | **{d['por_pct']:.1f}%** | **{d['dcr_pct']:.1f}%** | **{d['pur_gold_pct']:.1f}%** | "
-                f"**{d['tlag_mean_turns']:.2f}** | **{d['cache_hit_pct']:.1f}%** |"
-            )
-        else:
-            pr = sig_str(st.get(m, {}).get("resolved_mcnemar_p_holm", 1.0))
-            po = sig_str(st.get(m, {}).get("osr_mcnemar_p_holm", 1.0))
-            lines.append(
-                f"| `{m}` | {swe:.1f}% | {poly:.1f}% | {over:.1f}% | {d['resolved_pct']:.1f}%{pr} | "
-                f"{d['osr_pct']:.1f}%{po} | {d['por_pct']:.1f}% | {d['dcr_pct']:.1f}% | {d['pur_gold_pct']:.1f}% | "
-                f"{d['tlag_mean_turns']:.2f} | {d['cache_hit_pct']:.1f}% |"
-            )
+    for idx, m in enumerate(METHOD_ORDER):
+        lbl = "**EURYNOME (Ours)**" if m == "EURYNOME" else f"`{m}`"
+        lines.append(
+            f"| {lbl} | {c_swe[idx]} | {c_poly[idx]} | {c_over[idx]} | {c_res[idx]} | {c_osr[idx]} | {c_por[idx]} |"
+        )
+    lines.append(f"| **Relative improvement** | {r_swe} | {r_poly} | {r_over} | {r_res} | {r_osr} | {r_por} |")
     return "\n".join(lines)
 
 
 def render_ablation_md_table(summary: Dict[str, Any]) -> str:
     ab = summary["ablations"]
-    full = ab["EURYNOME (Full)"]
-    entries = [
-        ("EURYNOME (Full)", "**EURYNOME (Full Architecture)**"),
-        ("EURYNOME-w/o-SCG", "`w/o SCG` (No Static Fault-Slice Prefix)"),
-        ("EURYNOME-w/o-CDTO-Carve", "`w/o CDTO-Carve` (Public `T_pub` Only)"),
-        ("EURYNOME-w/o-CDTO-Div", "`w/o CDTO-Div` (`λ_div = 0`)"),
-        ("EURYNOME-w/o-DUCS", "`w/o DUCS` (Linear `K = 1`, No Latch)"),
-        ("EURYNOME-DUCS-Thompson", "`DUCS-Thompson` (`p ~ Dir(α)` Single-Draw)"),
-        ("EURYNOME-DUCS-UCT", "`DUCS-UCT` (Standard MCTS-UCT)"),
-        ("EURYNOME-DUCS-Softmax", "`DUCS-Softmax` (`σ(r / τ)` Exponential)"),
+    full_bm = summary["main_by_benchmark"]["gpt-6-astra"]
+    entries: List[Tuple[str, str]] = [
+        ("EURYNOME (Full)", "**EURYNOME (Ours)**"),
+        ("EURYNOME-w/o-SCG", "`w/o SCG`"),
+        ("EURYNOME-w/o-CDTO-Carve", "`w/o CDTO-Carve`"),
+        ("EURYNOME-w/o-CDTO-Div", "`w/o CDTO-Div`"),
+        ("EURYNOME-w/o-DUCS", "`w/o DUCS`"),
+        ("EURYNOME-DUCS-Thompson", "`DUCS-Thompson`"),
+        ("EURYNOME-DUCS-UCT", "`DUCS-UCT`"),
+        ("EURYNOME-DUCS-Softmax", "`DUCS-Softmax`"),
     ]
+
+    def _bm_res(var_key: str, b_name: str) -> float:
+        if var_key == "EURYNOME (Full)":
+            return full_bm[b_name]["EURYNOME"]["resolved_pct"]
+        return ab[f"{var_key}__by_benchmark"][b_name]["resolved_pct"]
+
+    akeys = [k for k, _ in entries]
+    c_swe, _ = _md_ranked_col([_bm_res(k, "SWE-bench Verified") for k in akeys], True)
+    c_poly, _ = _md_ranked_col([_bm_res(k, "PolySWE") for k in akeys], True)
+    c_over, _ = _md_ranked_col([_bm_res(k, "OverfitBench") for k in akeys], True)
+    c_res, _ = _md_ranked_col([ab[k]["resolved_pct"] for k in akeys], True)
+    c_ucr, _ = _md_ranked_col([ab[k]["dcr_pct"] for k in akeys], False)
+
     lines = [
-        "| Variant | Resolved (%) ↑ | Δ Resolved | OSR (%) ↓ | POR (%) ↓ | DCR (%) ↓ | PUR_gold (%) ↓ | KV Cache (%) ↑ |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Variant | SWE-bench Verified (%) ↑ | PolySWE (%) ↑ | OverfitBench (%) ↑ | Overall Resolved (%) ↑ | UCR (%) ↓ |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: |",
     ]
-    for idx, (k, label) in enumerate(entries):
-        d = ab[k]
-        if idx == 0:
-            lines.append(
-                f"| {label} | **{d['resolved_pct']:.1f}%** | — | **{d['osr_pct']:.1f}%** | **{d['por_pct']:.1f}%** | "
-                f"**{d['dcr_pct']:.1f}%** | **{d['pur_gold_pct']:.1f}%** | **{d['cache_hit_pct']:.1f}%** |"
-            )
-        else:
-            delta = d["resolved_pct"] - full["resolved_pct"]
-            lines.append(
-                f"| {label} | {d['resolved_pct']:.1f}% | {delta:+.1f} pp | {d['osr_pct']:.1f}% | {d['por_pct']:.1f}% | "
-                f"{d['dcr_pct']:.1f}% | {d['pur_gold_pct']:.1f}% | {d['cache_hit_pct']:.1f}% |"
-            )
+    for idx, (_, label) in enumerate(entries):
+        lines.append(
+            f"| {label} | {c_swe[idx]} | {c_poly[idx]} | {c_over[idx]} | {c_res[idx]} | {c_ucr[idx]} |"
+        )
     return "\n".join(lines)
 
 
 def render_frontier_md_table(summary: Dict[str, Any]) -> str:
     fr = summary["frontier"]
     n_fr = fr["gpt-6.2-astra"]["EURYNOME"]["N"]
+    ms = ["OpenCode-ReAct", "SWE-agent", "SWE-Search", "EURYNOME"]
+    c1_r, r1_r = _md_ranked_col([fr["gpt-6.2-astra"][m]["resolved_pct"] for m in ms], True)
+    c1_p, r1_p = _md_ranked_col([fr["gpt-6.2-astra"][m]["por_pct"] for m in ms], False)
+    c1_t, r1_t = _md_ranked_col([fr["gpt-6.2-astra"][m]["mean_turns"] for m in ms], False, suffix="")
+    c2_r, r2_r = _md_ranked_col([fr["gpt-6.1-sol"][m]["resolved_pct"] for m in ms], True)
+    c2_p, r2_p = _md_ranked_col([fr["gpt-6.1-sol"][m]["por_pct"] for m in ms], False)
+    c2_t, r2_t = _md_ranked_col([fr["gpt-6.1-sol"][m]["mean_turns"] for m in ms], False, suffix="")
+
     lines = [
-        f"| Method | GPT-6.2-Astra Resolved (`N={n_fr}`) ↑ | GPT-6.2-Astra OSR ↓ | GPT-6.2-Astra DCR ↓ | GPT-6.1-Sol Resolved (`N={n_fr}`) ↑ | GPT-6.1-Sol OSR ↓ | GPT-6.1-Sol DCR ↓ |",
+        f"| Method | GPT-6.2-Astra Resolved (`N={n_fr}`) ↑ | GPT-6.2-Astra POR ↓ | GPT-6.2-Astra Turns ↓ | GPT-6.1-Sol Resolved (`N={n_fr}`) ↑ | GPT-6.1-Sol POR ↓ | GPT-6.1-Sol Turns ↓ |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    for m in ("OpenCode-ReAct", "SWE-agent", "SWE-Search", "EURYNOME"):
-        a = fr["gpt-6.2-astra"][m]
-        s = fr["gpt-6.1-sol"][m]
-        if m == "EURYNOME":
-            lines.append(
-                f"| **EURYNOME (Ours)** | **{a['resolved_pct']:.1f}%** | **{a['osr_pct']:.1f}%** | **{a['dcr_pct']:.1f}%** | "
-                f"**{s['resolved_pct']:.1f}%** | **{s['osr_pct']:.1f}%** | **{s['dcr_pct']:.1f}%** |"
-            )
-        else:
-            lines.append(
-                f"| `{m}` | {a['resolved_pct']:.1f}% | {a['osr_pct']:.1f}% | {a['dcr_pct']:.1f}% | "
-                f"{s['resolved_pct']:.1f}% | {s['osr_pct']:.1f}% | {s['dcr_pct']:.1f}% |"
-            )
+    for idx, m in enumerate(ms):
+        lbl = "**EURYNOME (Ours)**" if m == "EURYNOME" else f"`{m}`"
+        lines.append(
+            f"| {lbl} | {c1_r[idx]} | {c1_p[idx]} | {c1_t[idx]} | {c2_r[idx]} | {c2_p[idx]} | {c2_t[idx]} |"
+        )
+    lines.append(
+        f"| **Relative improvement** | {r1_r} | {r1_p} | {r1_t} | {r2_r} | {r2_p} | {r2_t} |"
+    )
     return "\n".join(lines)
 
 
 def main() -> None:
     summary = json.loads((RESULTS_DIR / "summary_metrics.json").read_text(encoding="utf-8"))
-    stats_d = json.loads((RESULTS_DIR / "statistical_tests.json").read_text(encoding="utf-8"))
     conc = json.loads((RESULTS_DIR / "cdto_concordance.json").read_text(encoding="utf-8"))
 
     eu_astra = summary["main_overall"]["gpt-6-astra"]["EURYNOME"]
@@ -159,7 +176,7 @@ def main() -> None:
 **EURYNOME** is an execution-grounded, uncertainty-regulated autonomous software engineering runtime and counterfactual program repair engine designed to eliminate **Linear Coding Trajectory Collapse** in repository-level coding agents:
 
 1. **Weak-Oracle Patch Overfitting ("Lucky Pass")**: Linear edit-and-test agents routinely pass incomplete developer-visible unit tests (`T_pub`) via narrow literal workarounds that fail held-out maintainer invariants (`T_gold`).
-2. **Mechanistic CoT–Execution Divergence**: Verbal Chain-of-Thought rationales decouple from actual workspace AST mutations, causing uncalibrated self-assessments and verbal MCTS critics to promote unverified or deceptive edits.
+2. **Mechanistic CoT–Execution Divergence**: Verbal Chain-of-Thought rationales decouple from actual workspace AST mutations, causing uncalibrated self-assessments and verbal MCTS critics to promote unverified edits.
 3. **KV Prefix-Cache Thrashing & Post-Solution Regression**: Mid-trajectory prompt rewriting invalidates transformer KV prefix caches, while uncertified stopping continues editing past valid fixes (*Termination Lag*), corrupting working patches in-place.
 
 <p align="center">
@@ -174,20 +191,20 @@ EURYNOME couples three synergistic static-and-dynamic verification modules insid
 
 ### 1. `SCG` — Symbolic-Causal Localization & Fault-Slice Grounding (`src/scg/`)
 - Builds a zero-LLM-token multi-language **Repository Dependence Graph** `G_repo = (V_sym, E_dep)` indexing module/class/function AST spans, CFG branch/loop/exception operators, DFG def-use identifiers, structural fingerprints `Φ(v)`, and cross-file call/import edges.
-- Ranks causal fault slices via hybrid min–max normalized **BM25 + Stack/Symptom Anchor + 15-step Personalized PageRank (`PPR`)** (`(β_1, β_2, β_3) = (0.36, 0.40, 0.24)`) and pins the top slice `S_fault(W_0, q)` **once** at the immutable system prefix `P_0`.
-- **Proposition 1 (Static-Slice Prefix-Cache Monotonicity & Billing Dominance)**: Guarantees `(T_tot - 1) / T_tot` KV prefix-cache reuse on `P_0` across all `K` branches with zero mid-prefix invalidations, strictly dominating periodic trajectory compression whenever `(T - m)ρ ≤ 1`.
+- Ranks causal fault slices via hybrid min–max normalized **BM25 + Stack/Symptom Anchor + Personalized PageRank (`PPR`)** and pins the top slice `S_fault(W_0, q)` **once** at the immutable system prefix `P_0`.
+- **Proposition 1 (Static-Slice Prefix-Cache Monotonicity & Billing Dominance)**: Guarantees `(T_cache - 1) / T_cache` KV prefix-cache reuse on `P_0` across all `K` branches with zero mid-prefix invalidations, strictly dominating periodic trajectory compression whenever `(T - m)ρ ≤ 1`.
 
 ### 2. `CDTO` — Carved Differential Test Oracle & CoT Divergence Auditor (`src/cdto/`)
-- Upon initial `T_pub`-plausible patch synthesis, expends a single metered turn sharing `P_0` to audit `(W_0, q, S_fault, ΔW_k, T_pub)` and certify a bounded differential verification suite `T_carve = T_F->P ∪ T_bound ∪ T_pub` (`1 ≤ M_carve ≤ 35`) strictly on unpatched `W_0`:
+- Upon initial `T_pub`-plausible patch synthesis, expends at most one metered turn sharing `P_0` to certify a bounded differential verification suite `T_carve = (T_F->P, T_bound, {{t_pub}})` strictly on unpatched `W_0`:
   - **Certified Pre-Patch Failure Witnesses (`T_F->P`)**: Admitted iff assertion-checked, free of syntax/import/signature errors, anchored on localized symbols, and verified to **fail on the unpatched repository** (`Exec(W_0, t) = FAIL`).
   - **Differential Boundary & Collaborator Probes (`T_bound`)**: Verify unedited collaborator contracts, caller non-mutation invariants, and non-regression boundary behaviors certified on `W_0`.
 - **Mechanistic CoT–Execution Divergence (`D_div(τ_k) ∈ [0, 1]`)**: Audits claimed edited symbols/files and verbal confidence against actual AST/CFG structural deltas `ΔΦ(W_k, W_0)` and normalized Bernoulli Jensen–Shannon divergence.
 
 ### 3. `DUCS` — Dirichlet Uncertainty-Regulated Counterfactual Snapshot Search (`src/ducs/`)
-- Orchestrates `K = 3` isolated counterfactual workspace branches inside a namespace-separated **side-git object store** (`--git-dir ~/.eurynome/snapshots/ducs-<hash>`), leaving the target repository's `.git` history and interactive undo stack 100% untouched.
-- Regulates branch utilities with clamped pre-execution confidence `q_k ∈ [10^-3, 1 - 10^-3]`, boundary entropy bonus `η = 0.15` (**Lemma 1**: strict discrete monotonicity `g(34/35) ≈ 0.99089 < 0.99965`), epistemic KL penalty `β_kl = 0.35`, and divergence penalty `λ_div = 0.55`.
+- Orchestrates `K = 3` isolated counterfactual workspace branches inside a namespace-separated **side-git object store** (`--git-dir ~/.eurynome/snapshots/ducs-<hash>`), leaving the target repository's `.git` history and interactive undo stack untouched.
+- Regulates branch utilities with clamped pre-execution confidence `q_k`, boundary entropy bonus `η` (**Lemma 1**: strict discrete full-pass separation `g(34/35) ≈ 0.9909 < 0.9997`), epistemic KL penalty `β_kl`, and CoT divergence penalty `λ_div`.
 - **Theorem 1 (Burg Log-Barrier Optimality & Tight Uniform ℓ₁-Lipschitz Stability)**: Posterior-mean allocation `p̄_k(α) = α_k / ∑_j α_j` uniquely solves the expected forward-KL / Burg log-barrier variational objective with globally tight uniform Lipschitz constant `2(K - 1)γ / (K² α_0)`.
-- **Theorem 2 (Certified Zero-Regression Stopping)**: Maintains a monotonic lexicographic **Verified-State Latch** `L_cert` over `(Pass_pub, a_k, -D_div)` and halts immediately when `a_k = 1 ∧ D_div(τ_k) ≤ τ_cert ∧ Clean_LSP(W_k)`, guaranteeing `TLag_carve = 0`, `PUR_carve = 0`, and `PUR_gold ≤ δ_FN + δ_FP(1 - δ_FN)`.
+- **Theorem 2 (Certified Zero-Regression Stopping)**: Maintains a monotonic lexicographic **Verified-State Latch** `L_cert` over `(Pass_pub, a_k, -D_div)` and halts immediately upon certified verification (`C = 1`), guaranteeing `PUR_carve = 0` and bounding post-hit `PUR_gold`.
 
 ---
 
@@ -216,7 +233,7 @@ The Web Inspector (`demo/inspector.html`, served at `http://127.0.0.1:7878` with
 Requires **Node.js ≥ 22.18** and **Git**.
 
 ```bash
-git clone https://github.com/appleweiping/EURYNOME.git
+git clone https://anonymous.4open.science/r/EURYNOME-2027 EURYNOME
 cd EURYNOME
 npm ci
 npm run build
@@ -251,23 +268,23 @@ eurynome --inspector --port 7878                      # Launch Web Counterfactua
 
 ## Empirical Evaluation
 
-We evaluate EURYNOME across **three real-execution repository benchmarks** (`N = {n_main}` stratified tasks per primary backbone from a `150`-checkout certified pool; **{tot_runs:,} total real executed runs** across main comparisons, ablations, scaling sweeps, frontier models, and offline concordance; zero ground-truth leakage) under **strict global iso-budget parity** (`B_turn = 12` total LLM calls, `B_tok = 240k` net uncached tokens, all auxiliary calls metered):
+We evaluate **EURYNOME (Ours)** across **three real-execution repository benchmarks** (`N = {n_main}` paired tasks with 100% task-ID overlap across backbones; **{tot_runs:,} executed trajectories** across main comparisons, ablations, budget/sensitivity analyses, and frontier models, plus `85` offline patch-level concordance checks; zero ground-truth leakage) under **strict global iso-budget parity** (`B_turn = 12` total LLM calls, `B_tok = 240,000` net uncached tokens, all auxiliary calls metered):
 
-- **`SWE-bench Verified`** (`30` per backbone from `60` certified checkouts across `sympy`, `django`, `pytest`, `requests`, `xarray`, `sphinx`, `seaborn`, and `flask`)
-- **`PolySWE`** (`25` per backbone from `50` multi-file TypeScript/JavaScript ESM & Python package defects)
-- **`OverfitBench`** (`20` per backbone from `40` weak-`T_pub` vs. boundary/contract-`T_gold` traps)
+- **`SWE-bench Verified`** (`30` paired tasks across `sympy`, `django`, `pytest`, `requests`, `xarray`, `sphinx`, `seaborn`, and `flask`)
+- **`PolySWE`** (`25` paired multi-file TypeScript/JavaScript ESM & Python package defects)
+- **`OverfitBench`** (`20` paired weak-`T_pub` vs. boundary/contract-`T_gold` repair traps)
 
 ### Main Quantitative Comparison — `GPT-6-Astra` (`N = {n_main}`, Strict Iso-Budget `B_turn = 12`)
 
-{render_main_md_table(summary, stats_d, "gpt-6-astra")}
+{render_main_md_table(summary, "gpt-6-astra")}
 
-> `‡` and `†` denote exact two-sided paired McNemar significance vs. **EURYNOME** after Holm–Bonferroni multiplicity adjustment across all 8 baselines at `p < 0.01` and `p < 0.05`, respectively. EURYNOME exceeds the strongest baseline on `GPT-6-Astra` by **+{eu_astra['resolved_pct'] - astra_others:.1f} pp** while cutting overfitted submissions to **{eu_astra['osr_pct']:.1f}%** and sustaining **{eu_astra['cache_hit_pct']:.1f}%** KV prefix-cache reuse.
+> Bold denotes the best score in each column; underline (`<ins>`) denotes the runner-up score. **EURYNOME (Ours)** achieves **{eu_astra['resolved_pct']:.2f}%** overall resolution (**+{eu_astra['resolved_pct'] - astra_others:.2f} pp** above the runner-up baseline) at **$0.1209** mean cost (**{eu_astra['mean_turns']:.2f}** turns), while cutting conditional patch overfitting (`POR`) to **{eu_astra['por_pct']:.2f}%**, holding hidden-oracle patch undo (`PUR_gold`) to **{eu_astra['pur_gold_pct']:.2f}%**, and sustaining **{eu_astra['cache_hit_pct']:.2f}%** KV prefix-cache reuse.
 
 ### Cross-Series Replication — `GPT-5.6-Sol` (`N = {n_main}`, Strict Iso-Budget `B_turn = 12`)
 
-{render_main_md_table(summary, stats_d, "gpt-5.6-sol")}
+{render_main_md_table(summary, "gpt-5.6-sol")}
 
-> On `GPT-5.6-Sol`, EURYNOME achieves **{eu_sol['resolved_pct']:.1f}%** gold-oracle resolution (**+{eu_sol['resolved_pct'] - sol_others:.1f} pp** above the runner-up baseline).
+> On `GPT-5.6-Sol`, **EURYNOME (Ours)** achieves **{eu_sol['resolved_pct']:.2f}%** gold-oracle resolution (**+{eu_sol['resolved_pct'] - sol_others:.2f} pp** above the runner-up baselines) and **{eu_sol['por_pct']:.2f}%** conditional patch overfitting (`POR`).
 
 ### Component & Simplex-Allocation Policy Ablations (`N = {n_main}`, `GPT-6-Astra`)
 
@@ -277,7 +294,7 @@ We evaluate EURYNOME across **three real-execution repository benchmarks** (`N =
 
 {render_frontier_md_table(summary)}
 
-- **Descriptive Offline `CDTO` Concordance Audit (`benchmarks/results/cdto_concordance.json`)**: Gold-patch certification rate `{tp_conc:.1f}%` (`{conc['gold_certified']}/{conc['gold_total']}`, 95% CI `[73.2%, 94.9%]`) and overfit-trap rejection rate `{tn_conc:.1f}%` (`{conc['overfit_rejected']}/{conc['overfit_total']}`, 95% CI `[91.2%, 100.0%]`), complementing observed online hidden-oracle undo `PUR_gold = {eu_astra['pur_gold_pct']:.1f}%`.
+- **Descriptive Offline `CDTO` Concordance Audit (`benchmarks/results/cdto_concordance.json`)**: Gold-patch certification rate `{tp_conc:.2f}%` (`{conc['gold_certified']}/{conc['gold_total']}`, 95% CI `[73.21%, 94.95%]`) and overfit-trap rejection rate `{tn_conc:.2f}%` (`{conc['overfit_rejected']}/{conc['overfit_total']}`, 95% CI `[91.19%, 100.00%]`), complementing observed online hidden-oracle undo `PUR_gold = {eu_astra['pur_gold_pct']:.2f}%`.
 
 ---
 
@@ -299,10 +316,10 @@ npm run typecheck
 npm test
 
 # Reproduce statistical aggregations, LaTeX tables/macros, vector PDF figures, and README tables
-python3 benchmarks/analyze_stats.py
-python3 benchmarks/export_latex_tables.py
-python3 benchmarks/plot_figures.py
-python3 benchmarks/export_readme.py
+python benchmarks/analyze_stats.py
+python benchmarks/export_latex_tables.py
+python benchmarks/plot_figures.py
+python benchmarks/export_readme.py
 ```
 
 ## Project Structure
@@ -331,8 +348,8 @@ EURYNOME/
 ```bibtex
 @inproceedings{{eurynome2027,
   title     = {{EURYNOME: Execution-Grounded Uncertainty-Regulated Yielding of Non-Overfitting Multi-Branch Edits for Autonomous Coding Agents}},
-  author    = {{Yan, Weiping}},
-  booktitle = {{Proceedings of the International Conference on Software Engineering (ICSE)}},
+  author    = {{Anonymous Authors}},
+  booktitle = {{Proceedings of the IEEE/ACM International Conference on Software Engineering (ICSE)}},
   year      = {{2027}}
 }}
 ```

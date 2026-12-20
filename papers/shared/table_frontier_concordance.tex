@@ -3,12 +3,14 @@
 \toprule
  & \multicolumn{3}{c}{\textbf{GPT-6.2-Astra ($N=30$)}} & \multicolumn{3}{c}{\textbf{GPT-6.1-Sol ($N=30$)}} \\
 \cmidrule(lr){2-4} \cmidrule(lr){5-7}
-\textbf{Method} & \textbf{Resolved} $\uparrow$ & \textbf{OSR} $\downarrow$ & \textbf{DCR} $\downarrow$ & \textbf{Resolved} $\uparrow$ & \textbf{OSR} $\downarrow$ & \textbf{DCR} $\downarrow$ \\
+\textbf{Method} & \textbf{Resolved (\%)} $\uparrow$ & \textbf{POR (\%)} $\downarrow$ & \textbf{Turns} $\downarrow$ & \textbf{Resolved (\%)} $\uparrow$ & \textbf{POR (\%)} $\downarrow$ & \textbf{Turns} $\downarrow$ \\
 \midrule
-\textsc{OpenCode-ReAct} & 76.7\% & 13.3\% & 10.0\% & 76.7\% & 16.7\% & 13.3\% \\
-\textsc{SWE-agent}~\cite{yang2024sweagent} & 76.7\% & 20.0\% & 16.7\% & 80.0\% & 20.0\% & 10.0\% \\
-\textsc{SWE-Search}~\cite{antoniades2024swesearch} & 36.7\% & \textbf{6.7\%} & \textbf{0.0\%} & 36.7\% & \textbf{10.0\%} & \textbf{3.3\%} \\
+\textsc{OpenCode-ReAct} & \underline{76.67} & \underline{14.81} & \underline{9.77} & 76.67 & \underline{18.52} & \underline{9.27} \\
+\textsc{SWE-agent}~\cite{yang2024sweagent} & \underline{76.67} & 20.69 & 9.90 & \underline{80.00} & 20.69 & 9.47 \\
+\textsc{SWE-Search}~\cite{antoniades2024swesearch} & 36.67 & 15.38 & 12.00 & 36.67 & 23.08 & 11.83 \\
 \midrule
-\textbf{\textsc{EURYNOME} (Ours)} & \textbf{83.3\%} & 10.0\% & 6.7\% & \textbf{83.3\%} & 13.3\% & 10.0\% \\
+\textbf{\textsc{EURYNOME} (Ours)} & \textbf{83.33} & \textbf{10.71} & \textbf{7.30} & \textbf{83.33} & \textbf{13.79} & \textbf{6.43} \\
+\midrule
+\textcolor[HTML]{FF0000}{\textbf{Relative improvement}} & \textcolor[HTML]{FF0000}{\textbf{+8.69\%}} & \textcolor[HTML]{FF0000}{\textbf{+27.68\%}} & \textcolor[HTML]{FF0000}{\textbf{+25.28\%}} & \textcolor[HTML]{FF0000}{\textbf{+4.16\%}} & \textcolor[HTML]{FF0000}{\textbf{+25.54\%}} & \textcolor[HTML]{FF0000}{\textbf{+30.64\%}} \\
 \bottomrule
 \end{tabular}

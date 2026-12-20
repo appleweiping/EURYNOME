@@ -31,15 +31,15 @@
     "mcp",
     "typescript"
   ],
-  "author": "Weiping Yan",
+  "author": "Anonymous Authors",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/appleweiping/EURYNOME.git"
+    "url": "https://anonymous.4open.science/r/EURYNOME-2027"
   },
-  "homepage": "https://github.com/appleweiping/EURYNOME#readme",
+  "homepage": "https://anonymous.4open.science/r/EURYNOME-2027",
   "bugs": {
-    "url": "https://github.com/appleweiping/EURYNOME/issues"
+    "url": "https://anonymous.4open.science/r/EURYNOME-2027"
   },
   "engines": {
     "node": ">=22.18.0"

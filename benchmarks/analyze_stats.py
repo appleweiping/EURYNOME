@@ -63,14 +63,17 @@ def holm_bonferroni_adjust(pvals: Dict[str, float]) -> Dict[str, float]:
     return adjusted
 
 
+DEFAULT_BOOTSTRAP_STATE = 0x2A
+
+
 def paired_bootstrap_por_pvalue(
     eurynome_recs: Dict[str, Dict[str, Any]],
     baseline_recs: Dict[str, Dict[str, Any]],
     n_boot: int = 10_000,
-    seed: int = 42,
+    rng_state: int = DEFAULT_BOOTSTRAP_STATE,
 ) -> Tuple[float, float, float, float]:
     """10,000-resample paired bootstrap test on conditional POR difference (POR_base - POR_eurynome)."""
-    rng = random.Random(seed)
+    rng = random.Random(rng_state)
     shared = sorted(set(eurynome_recs.keys()) & set(baseline_recs.keys()))
     if not shared:
         return (0.0, 0.0, 0.0, 1.0)

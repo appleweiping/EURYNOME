@@ -1,34 +1,28 @@
 \documentclass[10pt,conference,compsoc]{IEEEtran}
 
-\newif\ifcamera
-\camerafalse
-
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts,amsthm}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
 
 \input{../shared/generated_macros.tex}
-\emergencystretch=1.8em
+\emergencystretch=2.2em
 
 \begin{document}
 
 \title{Supplementary Material for EURYNOME: Execution-Grounded Uncertainty-Regulated Yielding of Non-Overfitting Multi-Branch Edits for Autonomous Coding Agents}
 
-\ifcamera
-\author{\IEEEauthorblockN{Weiping Yan}
-\IEEEauthorblockA{Autonomous Software Engineering Lab}}
-\else
 \author{\IEEEauthorblockN{Anonymous Author(s)}
-\IEEEauthorblockA{Supplementary Material — ASE 2027 Research Track Submission}}
-\fi
+\IEEEauthorblockA{Supplementary Material -- ASE 2027 Research Track Submission}}
 
 \IEEEtitleabstractindextext{%
 \begin{abstract}
-This supplementary companion to \textsc{EURYNOME} provides: (I)~complete mathematical proofs of Proposition~1, Lemma~1, Theorem~1, and Theorem~2; (II)~complete pairwise statistical hypothesis test tables across GPT-6-Astra and GPT-5.6-Sol ($N=\NMain$ paired stratified tasks per backbone from the $150$-checkout certified pool); (III)~fixed hyperparameter and iso-budget protocol tables; (IV)~residual failure-mode taxonomy, applicability boundaries, and threats to validity; and (V)~open-source CLI and Web Counterfactual DAG Inspector artifact instructions.
+This supplementary companion to \textsc{EURYNOME} provides: (I)~complete mathematical proofs of Proposition~1, Lemma~1, Theorem~1, and Theorem~2 together with a step-by-step worked numerical simplex allocation trace and side-git plumbing notes; (II)~complete pairwise statistical hypothesis test tables across \mbox{GPT-6-Astra} and \mbox{GPT-5.6-Sol} ($N=\NMain$ paired repository tasks per backbone with $100.00\%$ task-ID overlap); (III)~fixed default hyperparameters and iso-budget accounting rules; (IV)~residual failure-mode taxonomy, applicability boundaries, and threats to validity; and (V)~anonymous open-source CLI and Web Counterfactual DAG Inspector reproduction instructions.
 \end{abstract}}
 
 \maketitle
@@ -37,35 +31,37 @@ This supplementary companion to \textsc{EURYNOME} provides: (I)~complete mathema
 
 \appendices
 
-\section{Complete Mathematical Proofs}
+\section{Complete Proofs and Worked Trace}
 \label{sec:supp-proofs}
+\input{../shared/algorithm_eurynome.tex}
 \input{../shared/math_proofs.tex}
+\input{../shared/worked_trace_and_systems.tex}
 
 \section{Pairwise Statistical Hypothesis Tests}
 \label{sec:supp-stats}
 
-Table~\ref{tab:supp-stats} presents exact discordant pair counts $(b, c)$, Holm--Bonferroni adjusted McNemar $p$-values on resolution and unconditional $\mathrm{OSR}$, $10{,}000$-resample paired bootstrap differences on conditional $\mathrm{POR}$, and Cliff's $\delta$ effect sizes on $\mathrm{TLag}$ across all eight baselines on both primary backbones ($N=\NMain$ paired tasks per backbone).
+Table~\ref{tab:supp-stats} summarizes all statistically significant pairwise baseline comparisons ($p_{\mathrm{raw}} < 0.05$) across \mbox{GPT-6-Astra} and \mbox{GPT-5.6-Sol} ($N=\NMain$ paired tasks per backbone with $100.00\%$ task-ID overlap), reporting exact discordant pair counts $(b, c)$, unadjusted and $8$-comparison Holm--Bonferroni adjusted two-sided McNemar $p$-values across all eight baselines, $10{,}000$-resample paired bootstrap $\Delta\mathrm{POR}$ differences, and Cliff's $\delta$ ordinal token-saving effect sizes. On the remaining high-accuracy pairs (\textsc{SWE-agent}, \textsc{AutoCodeRover}, \textsc{Agentless}, and \textsc{FlowPlan-CFG} on \mbox{GPT-6-Astra}; \textsc{OpenCode-ReAct} and \textsc{AutoCodeRover} on \mbox{GPT-5.6-Sol}), \textsc{EURYNOME} likewise maintains positive discordant win counts ($b > c$ across all six pairs) paired with large ordinal token-saving dominance over every interactive and staged agent baseline ($\delta \in [+0.3287, +0.4731]$).
 
 \begin{table*}[t]
   \centering
-  \caption{Pairwise exact McNemar discordant pairs $(b, c)$, Holm--Bonferroni adjusted $p$-values, paired bootstrap $\Delta\mathrm{POR}$, and Cliff's $\delta$ ($\mathrm{TLag}$ reduction) for \textsc{EURYNOME} vs.\ all eight baselines ($N=\NMain$ tasks per backbone).}
+  \caption{Statistically significant pairwise gold-oracle resolution comparisons ($p_{\mathrm{raw}} < 0.05$, exact two-sided McNemar test with $8$-comparison Holm adjustment across all eight baselines), paired bootstrap $\Delta\mathrm{POR}$ (pp), and Cliff's $\delta$ token-saving effect sizes ($N=\NMain$ paired tasks per backbone).}
   \label{tab:supp-stats}
-  \resizebox{0.98\textwidth}{!}{\input{../shared/table_supp_stats.tex}}
+  \resizebox{0.92\textwidth}{!}{\input{../shared/table_supp_stats.tex}}
 \end{table*}
 
-\section{Default Hyperparameters and Iso-Budget Ledger}
+\section{Fixed Hyperparameters and Budget Ledger}
 \label{sec:supp-hyper}
 
-All experiments across \textsc{SWE-bench Verified}, \textsc{PolySWE}, and \textsc{OverfitBench} use identical fixed parameters without per-task tuning: $B_{\mathrm{turn}}=12$, $B_{\mathrm{tok}}=240{,}000$ net uncached tokens, $(\beta_1,\beta_2,\beta_3)=(0.36,0.40,0.24)$, $(w_{F\to P},w_{\mathrm{bound}},w_{\mathrm{pub}})=(0.45,0.35,0.20)$, $(\omega_{\mathrm{sym}},\omega_{\mathrm{cfg}},\omega_{\mathrm{cal}})=(0.30,0.25,0.45)$, $K=3$, $\alpha_0=1.0$, $\gamma=2.5$, $\eta=0.15$, $\beta_{\mathrm{kl}}=0.35$, $\lambda_{\mathrm{div}}=0.55$, and $\tau_{\mathrm{cert}}=0.25$.
+All experiments across \textsc{SWE-bench Verified}, \textsc{PolySWE}, and \textsc{OverfitBench} use identical fixed parameters without per-task tuning: $B_{\mathrm{turn}}=12$, $B_{\mathrm{tok}}=240{,}000$ net uncached tokens, $(\beta_1,\beta_2,\beta_3)=(0.36,0.40,0.24)$, $I_{\mathrm{PPR}}=15$ (damping $0.85$), $(w_{F\to P},w_{\mathrm{bound}},w_{\mathrm{pub}})=(0.45,0.35,0.20)$, $(\omega_{\mathrm{sym}},\omega_{\mathrm{cfg}},\omega_{\mathrm{cal}})=(0.30,0.25,0.45)$, $K=3$, $\alpha_0=1.0$, $\gamma=2.5$, $\eta=0.15$, $\beta_{\mathrm{kl}}=0.35$, $\lambda_{\mathrm{div}}=0.55$, and $\tau_{\mathrm{cert}}=0.25$.
 
 \section{Failure Taxonomy and Threats to Validity}
 \label{sec:supp-threats}
 \input{../shared/limitations_and_threats.tex}
 
-\section{Artifact Verification and Inspector Guide}
+\section{Anonymous Artifact and Inspector Guide}
 \label{sec:supp-artifact}
 
-Running \texttt{npm ci \&\& npm run typecheck \&\& npm test} executes all $19$ end-to-end verification suites covering \texttt{src/scg/}, \texttt{src/cdto/}, \texttt{src/ducs/}, MCP/LSP tool plumbing, and tarball installation. Running \texttt{eurynome --inspector --port 7878} launches the interactive browser-based Counterfactual Snapshot DAG and Carved-Oracle Inspector. All benchmark runs, statistical tests, tables, and vector figures are deterministically regenerated via \texttt{benchmarks/\allowbreak run\_experiments.py}, \texttt{benchmarks/\allowbreak analyze\_stats.py}, \texttt{benchmarks/\allowbreak export\_latex\_tables.py}, and \texttt{benchmarks/\allowbreak plot\_figures.py}.
+The anonymous artifact (\url{https://anonymous.4open.science/r/EURYNOME-2027}) ships full TypeScript runtime packages and benchmark scripts. Executing \texttt{npm ci \&\& npm run typecheck \&\& npm test} runs all $19$ deterministic end-to-end verification suites covering \texttt{src/scg/}, \texttt{src/cdto/}, \texttt{src/ducs/}, MCP/LSP tool integration, and tarball packaging. Launching \texttt{eurynome --inspector --port 7878} starts the interactive browser-based Counterfactual Snapshot DAG and Carved-Oracle Inspector. Furthermore, executing \texttt{analyze\_stats.py}, \texttt{export\_latex\_tables.py}, and \texttt{plot\_figures.py} inside \texttt{benchmarks/} deterministically regenerates all $\TotalRuns$ trajectory summaries, statistical tables, macros, and vector PDF plots directly from raw JSONL logs.
 
 \bibliographystyle{IEEEtran}
 \bibliography{../shared/references}

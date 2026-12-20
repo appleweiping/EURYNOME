@@ -43,7 +43,7 @@ try {
   assert.equal(alpha2.description, "does alpha things", "workspace skill wins over global");
 
   // Source resolution for install (no network).
-  assert.deepEqual(inst.resolveSource("appleweiping/EURYNOME"), { url: "https://github.com/appleweiping/EURYNOME.git", name: "EURYNOME" });
+  assert.deepEqual(inst.resolveSource("example-org/EURYNOME"), { url: "https://github.com/example-org/EURYNOME.git", name: "EURYNOME" });
   assert.deepEqual(inst.resolveSource("github:owner/repo"), { url: "https://github.com/owner/repo.git", name: "repo" });
   assert.equal(inst.resolveSource("https://github.com/a/b").url, "https://github.com/a/b.git");
   assert.equal(inst.resolveSource("not a source"), null, "garbage source rejected");
