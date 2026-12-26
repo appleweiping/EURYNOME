@@ -101,6 +101,9 @@ def preclean_raw(raw: np.ndarray) -> np.ndarray:
     # #10: Top-Band Card 2 ('Linear ReAct Agent + Grep') corner-safe interior (outer border left=350..354, right=552..556, top=109..112, bot=213..216)
     arr[118:206, 358:548] = 255
 
+    # #11: Top-Band Middle Callout ('Weak-Oracle Overfitting') broken funnel + melted maroon blob + X badge (raw x=518..580, y=274..349)
+    arr[270:352, 506:588] = 255
+
     # #6: Stage 1 Left 'Base Repo (W_0)' deformed puzzle icon (between 'Traceback'<=615 and 'Base Repo'>=690)
     arr[617:689, 70:158] = 255
 
@@ -386,6 +389,79 @@ def main() -> int:
     # Subtle lexical-match indicator bar at bottom
     ax.plot([sx(436.0), sx(476.0)], [sy(190.0), sy(190.0)], color=C_OCHRE, linewidth=pt(3.4), solid_capstyle="round", zorder=6)
     ax.plot([sx(484.0), sx(531.0)], [sy(190.0), sy(190.0)], color="#CBD5E1", linewidth=pt(3.4), solid_capstyle="round", zorder=6)
+
+    # ==================================================================
+    # #11: Top-Band Callout 2 ('Weak-Oracle Overfitting' Filter Funnel, raw 512..584, 273..349)
+    # ==================================================================
+    # 3 crisp separated geometric candidate nodes + clean arrows above funnel mouth (zero melted Y-blob!)
+    draw_arrow(sx(524.0), sy(282.5), sx(534.0), sy(295.5), lw_px=2.4, hl_px=7.2, hw_px=8.0, color=C_SLATE)
+    draw_arrow(sx(545.0), sy(282.5), sx(545.0), sy(295.5), lw_px=2.5, hl_px=7.2, hw_px=8.0, color=C_OCHRE)
+    draw_arrow(sx(566.0), sy(282.5), sx(556.0), sy(295.5), lw_px=2.4, hl_px=7.2, hw_px=8.0, color=C_CORAL)
+    ax.add_patch(Circle((sx(523.0), sy(279.0)), sx(4.2), facecolor=C_SLATE, edgecolor=C_DARK, linewidth=pt(2.1), zorder=8))
+    ax.add_patch(
+        Polygon(
+            [
+                (sx(545.0), sy(273.8)),
+                (sx(549.8), sy(278.6)),
+                (sx(545.0), sy(283.4)),
+                (sx(540.2), sy(278.6)),
+            ],
+            closed=True,
+            facecolor=C_OCHRE,
+            edgecolor=C_DARK,
+            linewidth=pt(2.1),
+            zorder=8,
+        )
+    )
+    ax.add_patch(Circle((sx(567.0), sy(279.0)), sx(4.2), facecolor=C_CORAL, edgecolor=C_DARK, linewidth=pt(2.1), zorder=8))
+
+    # Crisp vector coarse-oracle filter funnel (T_pub sieve)
+    funnel_pts = [
+        (sx(515.0), sy(298.0)),
+        (sx(575.0), sy(298.0)),
+        (sx(551.0), sy(322.0)),
+        (sx(551.0), sy(341.0)),
+        (sx(539.0), sy(345.0)),
+        (sx(539.0), sy(322.0)),
+    ]
+    ax.add_patch(Polygon(funnel_pts, closed=True, facecolor="#DCECEB", edgecolor=C_DARK, linewidth=pt(2.6), zorder=5))
+    # Inner sage-teal lower cone + dashed coarse oracle gate line
+    ax.add_patch(
+        Polygon(
+            [
+                (sx(524.5), sy(307.5)),
+                (sx(565.5), sy(307.5)),
+                (sx(550.2), sy(322.0)),
+                (sx(539.8), sy(322.0)),
+            ],
+            closed=True,
+            facecolor=C_TEAL,
+            edgecolor="none",
+            zorder=5,
+        )
+    )
+    ax.plot([sx(523.5), sx(566.5)], [sy(307.5), sy(307.5)], color=C_DARK, linewidth=pt(2.2), linestyle=(0, (3.2, 2.2)), zorder=6)
+    # Re-stroke funnel outline cleanly on top of inner fill
+    ax.add_patch(Polygon(funnel_pts, closed=True, facecolor="none", edgecolor=C_DARK, linewidth=pt(2.6), zorder=6))
+
+    # Bottom-right edge-case divergence mini-card (replaces red X badge!)
+    ax.add_patch(
+        FancyBboxPatch(
+            (sx(555.5), sy(323.5)),
+            sx(26.5),
+            sy(23.5),
+            boxstyle=f"round,pad=0.0,rounding_size={sx(4.0)}",
+            facecolor="#FFFFFF",
+            edgecolor=C_BORDER,
+            linewidth=pt(2.3),
+            zorder=7,
+        )
+    )
+    # Passed public literal bar vs failed held-out edge-case diverging trajectory
+    ax.plot([sx(559.5), sx(577.5)], [sy(330.5), sy(330.5)], color=C_TEAL, linewidth=pt(3.0), solid_capstyle="round", zorder=8)
+    ax.plot([sx(559.5), sx(569.5)], [sy(337.0), sy(337.0)], color=C_CORAL, linewidth=pt(3.0), solid_capstyle="round", zorder=8)
+    ax.plot([sx(573.0), sx(578.0)], [sy(337.0), sy(341.5)], color=C_CORAL, linewidth=pt(2.4), linestyle=(0, (2.2, 1.8)), zorder=8)
+    ax.add_patch(Circle((sx(578.0), sy(341.8)), sx(1.8), facecolor=C_CORAL, edgecolor="none", zorder=8))
 
     # ==================================================================
     # #6: Stage 1 Left 'Base Repo (W_0)' Modular Codebase Dependency Card (raw 76..152, 620..684)
