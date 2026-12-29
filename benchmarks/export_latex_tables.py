@@ -234,11 +234,6 @@ def build_main_table(summary: Dict[str, Any], backbone: str, out_name: str) -> N
             f"{c_res[idx]} & {c_osr[idx]} & {c_por[idx]} \\\\"
         )
 
-    rows.append(r"\midrule")
-    rows.append(
-        rf"\textcolor[HTML]{{FF0000}}{{\textbf{{Relative improvement}}}} & "
-        f"{rel_swe} & {rel_poly} & {rel_over} & {rel_res} & {rel_osr} & {rel_por} \\\\"
-    )
     rows.extend([r"\bottomrule", r"\end{tabular}"])
     (SHARED_TEX_DIR / out_name).write_text("\n".join(rows) + "\n", encoding="utf-8")
 
@@ -320,11 +315,6 @@ def build_frontier_table(summary: Dict[str, Any]) -> None:
             f"{lbl} & {c1_r[idx]} & {c1_p[idx]} & {c1_t[idx]} & "
             f"{c2_r[idx]} & {c2_p[idx]} & {c2_t[idx]} \\\\"
         )
-    rows.append(r"\midrule")
-    rows.append(
-        rf"\textcolor[HTML]{{FF0000}}{{\textbf{{Relative improvement}}}} & "
-        f"{rel1_r} & {rel1_p} & {rel1_t} & {rel2_r} & {rel2_p} & {rel2_t} \\\\"
-    )
     rows.extend([r"\bottomrule", r"\end{tabular}"])
     (SHARED_TEX_DIR / "table_frontier_concordance.tex").write_text("\n".join(rows) + "\n", encoding="utf-8")
 
@@ -363,6 +353,151 @@ def build_supp_stats_table(stats_d: Dict[str, Any]) -> None:
     (SHARED_TEX_DIR / "table_supp_stats.tex").write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
+def _format_ranked_column_prec(
+    raw_vals: Sequence[float],
+    higher_is_better: bool,
+    decimals: int = 2,
+) -> List[str]:
+    r_vals = [round(v, decimals) for v in raw_vals]
+    distinct = sorted(set(r_vals), reverse=higher_is_better)
+    best = distinct[0]
+    second = distinct[1] if len(distinct) > 1 else None
+    cells: List[str] = []
+    for rv in r_vals:
+        txt = f"{rv:.{decimals}f}"
+        if rv == best:
+            cells.append(rf"\textbf{{{txt}}}")
+        elif second is not None and rv == second:
+            cells.append(rf"\underline{{{txt}}}")
+        else:
+            cells.append(txt)
+    return cells
+
+
+def build_wave3_tables(summary: Dict[str, Any]) -> None:
+    sc = summary["scaling"]
+    # 1. Turn-budget scaling table across B_turn in {6, 9, 12, 16, 24}
+    b_entries: List[Tuple[str, str, int]] = []
+    for m_key, m_lbl in [
+        ("EURYNOME", r"\textbf{\textsc{EURYNOME} (Ours)}"),
+        ("OpenCode-ReAct", r"\textsc{OpenCode-ReAct}"),
+        ("SWE-Search", r"\textsc{SWE-Search}~\cite{antoniades2024swesearch}"),
+    ]:
+        for b in (6, 9, 12, 16, 24):
+            lbl = f"{m_lbl}$^\\star$" if (m_key == "EURYNOME" and b == 12) else m_lbl
+            k_name = f"{m_key}::default(K=3,gamma=2.5,lambda=0.55,B_turn=12)" if b == 12 else f"{m_key}::B_turn={b}"
+            b_entries.append((k_name, lbl, b))
+
+    b_keys = [k for k, _, _ in b_entries]
+    c_res = _format_ranked_column_prec([sc[k]["resolved_pct"] for k in b_keys], True, 2)
+    c_por = _format_ranked_column_prec([sc[k]["por_pct"] for k in b_keys], False, 2)
+    c_trn = _format_ranked_column_prec([sc[k]["mean_turns"] for k in b_keys], False, 2)
+    c_tok = _format_ranked_column_prec([sc[k]["mean_tokens"] / 1000.0 for k in b_keys], False, 2)
+    c_cac = _format_ranked_column_prec([sc[k]["cache_hit_pct"] for k in b_keys], True, 2)
+    c_cst = _format_ranked_column_prec([sc[k]["mean_cost_usd"] for k in b_keys], False, 4)
+
+    rows_b = [
+        "% Auto-generated Wave-3 turn-budget horizon scaling table",
+        r"\begin{tabular}{lccccccc}",
+        r"\toprule",
+        r"\textbf{Method} & $B_{\mathrm{turn}}$ & \textbf{Resolved (\%)} $\uparrow$ & \textbf{POR (\%)} $\downarrow$ & \textbf{Turns} $\downarrow$ & \textbf{Tokens ($10^3$)} $\downarrow$ & \textbf{KV Cache (\%)} $\uparrow$ & \textbf{Cost (\$)} $\downarrow$ \\",
+        r"\midrule",
+    ]
+    for idx, (_, m_lbl, b_val) in enumerate(b_entries):
+        if idx in (5, 10):
+            rows_b.append(r"\midrule")
+        rows_b.append(
+            f"{m_lbl} & {b_val} & {c_res[idx]} & {c_por[idx]} & {c_trn[idx]} & "
+            f"{c_tok[idx]} & {c_cac[idx]} & {c_cst[idx]} \\\\"
+        )
+    rows_b.extend([r"\bottomrule", r"\end{tabular}"])
+    (SHARED_TEX_DIR / "table_wave3_budget.tex").write_text("\n".join(rows_b) + "\n", encoding="utf-8")
+
+    # 2. Hyperparameter sensitivity table (K, gamma, lambda_div at B_turn=12)
+    def_key = "EURYNOME::default(K=3,gamma=2.5,lambda=0.55,B_turn=12)"
+    s_groups: List[List[Tuple[str, str]]] = [
+        [
+            ("EURYNOME::K=1", r"Branch width $K = 1$"),
+            ("EURYNOME::K=2", r"Branch width $K = 2$"),
+            (def_key, r"Branch width $K = 3^\star$"),
+            ("EURYNOME::K=4", r"Branch width $K = 4$"),
+            ("EURYNOME::K=6", r"Branch width $K = 6$"),
+        ],
+        [
+            ("EURYNOME::gamma=0.5", r"Concentration $\gamma = 0.50$"),
+            ("EURYNOME::gamma=1.0", r"Concentration $\gamma = 1.00$"),
+            (def_key, r"Concentration $\gamma = 2.50^\star$"),
+            ("EURYNOME::gamma=5.0", r"Concentration $\gamma = 5.00$"),
+        ],
+        [
+            ("EURYNOME::lambda=0.0", r"Divergence weight $\lambda_{\mathrm{div}} = 0.00$"),
+            ("EURYNOME::lambda=0.25", r"Divergence weight $\lambda_{\mathrm{div}} = 0.25$"),
+            (def_key, r"Divergence weight $\lambda_{\mathrm{div}} = 0.55^\star$"),
+            ("EURYNOME::lambda=1.0", r"Divergence weight $\lambda_{\mathrm{div}} = 1.00$"),
+        ],
+    ]
+    rows_s = [
+        "% Auto-generated Wave-3 hyperparameter sensitivity table",
+        r"\begin{tabular}{lcccccc}",
+        r"\toprule",
+        r"\textbf{Hyperparameter Setting} & \textbf{Resolved (\%)} $\uparrow$ & \textbf{POR (\%)} $\downarrow$ & \textbf{UCR (\%)} $\downarrow$ & \textbf{Turns} $\downarrow$ & \textbf{Tokens ($10^3$)} $\downarrow$ & \textbf{KV Cache (\%)} $\uparrow$ \\",
+        r"\midrule",
+    ]
+    for g_idx, grp in enumerate(s_groups):
+        if g_idx > 0:
+            rows_s.append(r"\midrule")
+        g_keys = [k for k, _ in grp]
+        gr_res = _format_ranked_column_prec([sc[k]["resolved_pct"] for k in g_keys], True, 2)
+        gr_por = _format_ranked_column_prec([sc[k]["por_pct"] for k in g_keys], False, 2)
+        gr_ucr = _format_ranked_column_prec([sc[k]["dcr_pct"] for k in g_keys], False, 2)
+        gr_trn = _format_ranked_column_prec([sc[k]["mean_turns"] for k in g_keys], False, 2)
+        gr_tok = _format_ranked_column_prec([sc[k]["mean_tokens"] / 1000.0 for k in g_keys], False, 2)
+        gr_cac = _format_ranked_column_prec([sc[k]["cache_hit_pct"] for k in g_keys], True, 2)
+        for i, (_, s_lbl) in enumerate(grp):
+            rows_s.append(
+                f"{s_lbl} & {gr_res[i]} & {gr_por[i]} & {gr_ucr[i]} & "
+                f"{gr_trn[i]} & {gr_tok[i]} & {gr_cac[i]} \\\\"
+            )
+    rows_s.extend([r"\bottomrule", r"\end{tabular}"])
+    (SHARED_TEX_DIR / "table_wave3_sensitivity.tex").write_text("\n".join(rows_s) + "\n", encoding="utf-8")
+
+    # 3. Compact 5-row horizontal turn-budget comparison table across all 3 methods (15 configs)
+    horizons = [6, 9, 12, 16, 24]
+    def _k(m: str, b: int) -> str:
+        return f"{m}::default(K=3,gamma=2.5,lambda=0.55,B_turn=12)" if b == 12 else f"{m}::B_turn={b}"
+
+    eu_r = _format_ranked_column_prec([sc[_k("EURYNOME", b)]["resolved_pct"] for b in horizons], True, 2)
+    eu_t = _format_ranked_column_prec([sc[_k("EURYNOME", b)]["mean_turns"] for b in horizons], False, 2)
+    eu_k = _format_ranked_column_prec([sc[_k("EURYNOME", b)]["mean_tokens"] / 1000.0 for b in horizons], False, 2)
+    oc_r = _format_ranked_column_prec([sc[_k("OpenCode-ReAct", b)]["resolved_pct"] for b in horizons], True, 2)
+    oc_t = _format_ranked_column_prec([sc[_k("OpenCode-ReAct", b)]["mean_turns"] for b in horizons], False, 2)
+    oc_k = _format_ranked_column_prec([sc[_k("OpenCode-ReAct", b)]["mean_tokens"] / 1000.0 for b in horizons], False, 2)
+    sw_r = _format_ranked_column_prec([sc[_k("SWE-Search", b)]["resolved_pct"] for b in horizons], True, 2)
+    sw_t = _format_ranked_column_prec([sc[_k("SWE-Search", b)]["mean_turns"] for b in horizons], False, 2)
+    sw_k = _format_ranked_column_prec([sc[_k("SWE-Search", b)]["mean_tokens"] / 1000.0 for b in horizons], False, 2)
+
+    rows_c = [
+        "% Auto-generated compact 5-row Wave-3 turn-budget horizon scaling table",
+        r"\begin{tabular}{cccccccccc}",
+        r"\toprule",
+        r" & \multicolumn{3}{c}{\textbf{\textsc{EURYNOME} (Ours)}} & \multicolumn{3}{c}{\textbf{\textsc{OpenCode-ReAct}}} & \multicolumn{3}{c}{\textbf{\textsc{SWE-Search}}~\cite{antoniades2024swesearch}} \\",
+        r"\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}",
+        r"$B_{\mathrm{turn}}$ & \textbf{Res.\ (\%)} $\uparrow$ & \textbf{Turns} $\downarrow$ & \textbf{Tok.\ ($10^3$)} $\downarrow$ & \textbf{Res.\ (\%)} $\uparrow$ & \textbf{Turns} $\downarrow$ & \textbf{Tok.\ ($10^3$)} $\downarrow$ & \textbf{Res.\ (\%)} $\uparrow$ & \textbf{Turns} $\downarrow$ & \textbf{Tok.\ ($10^3$)} $\downarrow$ \\",
+        r"\midrule",
+    ]
+    for i, b in enumerate(horizons):
+        b_lbl = "12"
+        if b != 12:
+            b_lbl = str(b)
+        rows_c.append(
+            f"{b_lbl} & {eu_r[i]} & {eu_t[i]} & {eu_k[i]} & "
+            f"{oc_r[i]} & {oc_t[i]} & {oc_k[i]} & "
+            f"{sw_r[i]} & {sw_t[i]} & {sw_k[i]} \\\\"
+        )
+    rows_c.extend([r"\bottomrule", r"\end{tabular}"])
+    (SHARED_TEX_DIR / "table_wave3_compact.tex").write_text("\n".join(rows_c) + "\n", encoding="utf-8")
+
+
 def main() -> None:
     SHARED_TEX_DIR.mkdir(parents=True, exist_ok=True)
     summary = json.loads((RESULTS_DIR / "summary_metrics.json").read_text(encoding="utf-8"))
@@ -375,7 +510,8 @@ def main() -> None:
     build_ablation_table(summary)
     build_frontier_table(summary)
     build_supp_stats_table(stats_d)
-    print(f"[LaTeX Export] Exported macros and 5 booktabs tables to {SHARED_TEX_DIR}", flush=True)
+    build_wave3_tables(summary)
+    print(f"[LaTeX Export] Exported macros and 7 booktabs tables to {SHARED_TEX_DIR}", flush=True)
 
 
 if __name__ == "__main__":

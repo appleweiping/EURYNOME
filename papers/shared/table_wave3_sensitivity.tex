@@ -1,0 +1,22 @@
+% Auto-generated Wave-3 hyperparameter sensitivity table
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Hyperparameter Setting} & \textbf{Resolved (\%)} $\uparrow$ & \textbf{POR (\%)} $\downarrow$ & \textbf{UCR (\%)} $\downarrow$ & \textbf{Turns} $\downarrow$ & \textbf{Tokens ($10^3$)} $\downarrow$ & \textbf{KV Cache (\%)} $\uparrow$ \\
+\midrule
+Branch width $K = 1$ & \textbf{86.67} & \textbf{13.33} & \underline{10.00} & 7.10 & 84.26 & \underline{72.81} \\
+Branch width $K = 2$ & \underline{83.33} & \underline{16.67} & \textbf{6.67} & \textbf{6.73} & \underline{79.93} & 70.02 \\
+Branch width $K = 3^\star$ & \textbf{86.67} & \textbf{13.33} & \textbf{6.67} & 7.33 & \textbf{72.61} & 72.21 \\
+Branch width $K = 4$ & \textbf{86.67} & \textbf{13.33} & \underline{10.00} & \textbf{6.73} & 81.81 & \textbf{73.42} \\
+Branch width $K = 6$ & \textbf{86.67} & \textbf{13.33} & \textbf{6.67} & \underline{6.77} & 81.50 & 72.13 \\
+\midrule
+Concentration $\gamma = 0.50$ & \textbf{86.67} & \textbf{13.33} & \underline{10.00} & 6.87 & 82.11 & \textbf{74.94} \\
+Concentration $\gamma = 1.00$ & \underline{83.33} & \underline{16.67} & \textbf{6.67} & \underline{6.60} & 81.99 & 69.49 \\
+Concentration $\gamma = 2.50^\star$ & \textbf{86.67} & \textbf{13.33} & \textbf{6.67} & 7.33 & \underline{72.61} & 72.21 \\
+Concentration $\gamma = 5.00$ & \textbf{86.67} & \textbf{13.33} & \underline{10.00} & \textbf{6.53} & \textbf{70.62} & \underline{72.74} \\
+\midrule
+Divergence weight $\lambda_{\mathrm{div}} = 0.00$ & \textbf{93.33} & \textbf{6.67} & \textbf{6.67} & \textbf{6.53} & 72.67 & \underline{72.80} \\
+Divergence weight $\lambda_{\mathrm{div}} = 0.25$ & \underline{86.67} & \underline{13.33} & \underline{13.33} & \textbf{6.53} & \textbf{71.67} & \textbf{74.79} \\
+Divergence weight $\lambda_{\mathrm{div}} = 0.55^\star$ & \underline{86.67} & \underline{13.33} & \textbf{6.67} & 7.33 & \underline{72.61} & 72.21 \\
+Divergence weight $\lambda_{\mathrm{div}} = 1.00$ & 80.00 & 17.24 & \textbf{6.67} & \underline{6.87} & 77.54 & 71.69 \\
+\bottomrule
+\end{tabular}

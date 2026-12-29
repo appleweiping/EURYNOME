@@ -1,3 +1,6 @@
+\pdfsuppressptexinfo=-1
+\pdfinfoomitdate=1
+\pdftrailerid{}
 \documentclass[sigconf,review,anonymous]{acmart}
 
 \settopmatter{printacmref=false,printfolios=true}
@@ -10,9 +13,13 @@
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{xcolor}
+\usepackage{balance}
+
+\providecommand{\algorithmautorefname}{Algorithm}
 
 \input{../shared/generated_macros.tex}
-\emergencystretch=2.2em
+\providecommand{\parhead}[1]{\paragraph{#1}}
+\emergencystretch=2.0em
 
 \acmConference[ICSE '27]{49th IEEE/ACM International Conference on Software Engineering}{April 2027}{Dublin, Ireland}
 
@@ -27,35 +34,73 @@
 }
 
 \begin{abstract}
-This supplementary document accompanying \textsc{EURYNOME} provides: (A)~complete formal mathematical proofs of Proposition~1, Lemma~1, Theorem~1, and Theorem~2 (corresponding to Proposition~3.1, Lemma~3.2, Theorem~3.3, and Theorem~3.4 under \texttt{acmart} section numbering in the ICSE~2027 main paper) together with a step-by-step worked numerical simplex allocation trace and side-git plumbing notes; (B)~complete pairwise statistical hypothesis test tables (exact McNemar discordant pairs, unadjusted and Holm--Bonferroni adjusted $p$-values, $10{,}000$-resample paired bootstrap $\Delta\mathrm{POR}$ differences, and Cliff's $\delta$ token-saving effect sizes) across \mbox{GPT-6-Astra} and \mbox{GPT-5.6-Sol}; (C)~fixed hyperparameter and iso-budget protocol specifications; (D)~residual failure-mode taxonomy, applicability boundaries, and threats to validity; and (E)~anonymous open-source CLI and interactive Web Counterfactual Snapshot DAG Inspector reproduction instructions.
+This supplementary document accompanying \textsc{EURYNOME} provides: (A)~formal restatements and complete mathematical proofs of Proposition~\ref{prop:prefix-cache}, Lemma~\ref{lem:monotonicity}, Theorem~\ref{thm:lipschitz}, and Theorem~\ref{thm:zero-regression} together with edge-case conventions, pseudocode, and the worked numerical simplex allocation trace; (B)~pairwise statistical hypothesis test tables and Wave-3 budget/sensitivity sweeps across \mbox{GPT-6-Astra} and \mbox{GPT-5.6-Sol}; (C)~frozen hyperparameter and iso-budget protocol specifications; (D)~residual failure-mode taxonomy and threats to validity; and (E)~anonymous open-source CLI, CPU verifier, and interactive Web Counterfactual Snapshot DAG Inspector reproduction instructions.
 \end{abstract}
 
 \maketitle
 
 \appendix
 
-\section{Complete Proofs and Worked Trace}
+\section{Formal Statements, Complete Proofs, and Worked Trace}
 \label{sec:supp-proofs}
+
+All source code, frozen configurations, trajectory logs, and the standalone companion technical report (\texttt{EURYNOME\_\allowbreak Technical\_\allowbreak Report.pdf}) are archived in our anonymous artifact repository.\footnote{Anonymous artifact repository: \url{https://github.com/eurynome-anon-2027/EURYNOME}.} Algorithm~\ref{alg:eurynome} and the formal statements of Proposition~\ref{prop:prefix-cache}, Lemma~\ref{lem:monotonicity}, Theorem~\ref{thm:lipschitz}, and Theorem~\ref{thm:zero-regression} appear below for self-contained verification.
+
 \input{../shared/algorithm_eurynome.tex}
+
+\begin{proposition}[Prefix reuse]
+\label{prop:prefix-cache}
+Under a shared cold-start exact-prefix cache with retention and no eviction, $T_{\mathrm{cache}}\ge1$ requests sharing $P_0$ incur one prefix write and $T_{\mathrm{cache}}-1$ prefix hits. Against the matched single-rewrite trace over regular horizon $T \ge 3$ with rewrite step $2 \le m \le T-1$, append-only input billing is strictly lower whenever $(T-m)\rho\le1$, where $\rho \in (0,1)$ denotes the cached-to-uncached input token pricing ratio.
+\end{proposition}
+
+\begin{lemma}[Full-pass separation]
+\label{lem:monotonicity}
+Let $g(a)=a+\eta H(\mathrm{Bern}(a))$, $a^\star=(1+e^{-1/\eta})^{-1}$, and $w_{\min} = \min_{m \in \mathcal{T}_{\mathrm{carve}}^{\cup}} w(m)$. If $w_{\min} > 1-a^\star$, failing branches have utility at most $g(1-w_{\min})<1$, and a full-pass branch dominates them whenever its combined KL and divergence penalties fall strictly below $1-g(1-w_{\min})$.
+\end{lemma}
+
+\begin{theorem}[Allocation stability]
+\label{thm:lipschitz}
+For $\alpha_0,\gamma>0$, $\bar p$ uniquely minimizes expected forward KL from $\mathrm{Dir}(\alpha)$ to a simplex point, equivalently maximizing $\sum_k\alpha_k\ln\hat p_k$, and satisfies $\|\bar p(r)-\bar p(r')\|_1\le \frac{2(K-1)\gamma}{K^2\alpha_0}\|r-r'\|_1$.
+\end{theorem}
+
+\begin{theorem}[Certified stopping]
+\label{thm:zero-regression}
+Under immutable snapshots, exact patch round-tripping, deterministic read-only tests, frozen-suite rescoring, and lexicographic latch $\mathcal{L}_{\mathrm{cert}}$ keyed by $(\mathrm{Pass}_{\mathrm{pub}}, a_k, -\mathcal{D}_{\mathrm{div}})$, immediate return on a non-empty, full-pass, low-divergence, syntax-clean snapshot yields zero post-certification calls and $\mathrm{PUR}_{\mathrm{carve}}=0$; if $p_{\mathrm{FN}}\le\delta_{\mathrm{FN}}$, then $\mathrm{PUR}_{\mathrm{gold}}\le\Pr[E_{\mathrm{any}}]\delta_{\mathrm{FN}}$.
+\end{theorem}
+
 \input{../shared/math_proofs.tex}
 \input{../shared/worked_trace_and_systems.tex}
 
-\section{Pairwise Statistical Hypothesis Tests}
+\section{Pairwise Statistical Hypothesis Tests and Wave-3 Scaling}
 \label{sec:supp-stats}
 
-\autoref{tab:supp-stats} summarizes all statistically significant pairwise baseline comparisons ($p_{\mathrm{raw}} < 0.05$) across \mbox{GPT-6-Astra} and \mbox{GPT-5.6-Sol} ($N=\NMain$ paired repository tasks per backbone with $100.00\%$ task-ID overlap), reporting exact discordant pair counts $(b, c)$, unadjusted and $8$-comparison Holm--Bonferroni step-down adjusted two-sided McNemar $p$-values computed over all eight baselines, $10{,}000$-resample paired bootstrap differences on conditional Patch Overfitting Rate ($\Delta\mathrm{POR} = \mathrm{POR}_{\mathrm{base}} - \mathrm{POR}_{\mathrm{eu}}$), and Cliff's $\delta$ ordinal token-saving effect sizes. On the remaining high-accuracy comparisons (\textsc{SWE-agent}, \textsc{AutoCodeRover}, \textsc{Agentless}, and \textsc{FlowPlan-CFG} on \mbox{GPT-6-Astra}; \textsc{OpenCode-ReAct} and \textsc{AutoCodeRover} on \mbox{GPT-5.6-Sol}), \textsc{EURYNOME} likewise maintains strictly positive discordant win counts ($b > c$ across all six pairs) paired with large ordinal token-saving dominance over every interactive and staged agent baseline ($\delta \in [+0.3287, +0.4731]$).
+\autoref{tab:supp-stats} summarizes statistically significant pairwise baseline comparisons ($p_{\mathrm{raw}} < 0.05$) across \mbox{GPT-6-Astra} and \mbox{GPT-5.6-Sol}, while \autoref{tab:supp-w3-b} and \autoref{tab:supp-w3-s} tabulate the $660$-run Wave-3 turn-budget and hyperparameter sensitivity sweeps.
 
 \begin{table*}[t]
   \centering
-  \caption{Statistically significant pairwise gold-oracle resolution comparisons ($p_{\mathrm{raw}} < 0.05$, exact two-sided McNemar test with $8$-comparison Holm adjustment across all eight baselines), paired bootstrap $\Delta\mathrm{POR}$ (pp), and Cliff's $\delta$ token-saving effect sizes ($N=\NMain$ paired tasks per backbone).}
+  \caption{Statistically significant pairwise gold-oracle resolution comparisons ($p_{\mathrm{raw}} < 0.05$, exact two-sided McNemar test with $8$-comparison Holm adjustment), paired bootstrap $\Delta\mathrm{POR}$ (pp), and Cliff's $\delta$ token-saving effect sizes ($N=\NMain$ paired tasks).}
   \label{tab:supp-stats}
   \resizebox{0.92\textwidth}{!}{\input{../shared/table_supp_stats.tex}}
 \end{table*}
 
+\begin{table}[h]
+  \centering
+  \caption{Wave-3 turn-budget horizon scaling ($N=30$ tasks on \mbox{GPT-6-Astra}; $^\star$default).}
+  \label{tab:supp-w3-b}
+  \resizebox{\columnwidth}{!}{\input{../shared/table_wave3_budget.tex}}
+\end{table}
+
+\begin{table}[h]
+  \centering
+  \caption{Wave-3 hyperparameter sensitivity ($N=30$ tasks on \mbox{GPT-6-Astra}; $^\star$default).}
+  \label{tab:supp-w3-s}
+  \resizebox{\columnwidth}{!}{\input{../shared/table_wave3_sensitivity.tex}}
+\end{table}
+
 \section{Hyperparameters and Iso-Budget Accounting}
 \label{sec:supp-hyperparams}
 
-\autoref{tab:supp-hyper} lists all fixed default hyperparameters of \textsc{EURYNOME} applied identically across \textsc{SWE-bench Verified}, \textsc{PolySWE}, and \textsc{OverfitBench} without per-repository tuning.
+\autoref{tab:supp-hyper} lists the fixed default hyperparameters of \textsc{EURYNOME} applied identically across \textsc{SWE-bench Verified}, \textsc{PolySWE}, and \textsc{OverfitBench} without per-repository tuning.
 
 \begin{table}[h]
   \centering
@@ -64,17 +109,17 @@ This supplementary document accompanying \textsc{EURYNOME} provides: (A)~complet
   \resizebox{0.99\columnwidth}{!}{%
   \begin{tabular}{lcc}
     \toprule
-    \textbf{Parameter / Symbol} & \textbf{Default} & \textbf{Module} \\
+    \textbf{Parameter} & \textbf{Default} & \textbf{Module} \\
     \midrule
     Global turn cap $B_{\mathrm{turn}}$ & $12$ & All Methods \\
     Global net uncached token cap $B_{\mathrm{tok}}$ & $240{,}000$ & All Methods \\
     SCG hybrid weights $(\beta_1, \beta_2, \beta_3)$ & $(0.36, 0.40, 0.24)$ & \textsc{SCG} \\
-    PPR damping / iterations $(d, I_{\mathrm{PPR}})$ & $0.85 / 15$ & \textsc{SCG} \\
+    PPR damping and iterations $(d, I_{\mathrm{PPR}})$ & $(0.85, 15)$ & \textsc{SCG} \\
     Carved witness weights $(w_{F\to P}, w_{\mathrm{bound}}, w_{\mathrm{pub}})$ & $(0.45, 0.35, 0.20)$ & \textsc{CDTO} \\
     CoT divergence weights $(\omega_{\mathrm{sym}}, \omega_{\mathrm{cfg}}, \omega_{\mathrm{cal}})$ & $(0.30, 0.25, 0.45)$ & \textsc{CDTO} \\
     Counterfactual DAG branch width $K$ & $3$ & \textsc{DUCS} \\
-    Symmetric Dirichlet prior $\alpha_0$ & $1.0$ & \textsc{DUCS} \\
-    Concentration scale $\gamma$ & $2.5$ & \textsc{DUCS} \\
+    Symmetric Dirichlet prior $\alpha_0$ & $1.00$ & \textsc{DUCS} \\
+    Concentration scale $\gamma$ & $2.50$ & \textsc{DUCS} \\
     Boundary entropy bonus $\eta$ & $0.15$ & \textsc{DUCS} \\
     Epistemic KL penalty $\beta_{\mathrm{kl}}$ & $0.35$ & \textsc{DUCS} \\
     CoT divergence penalty $\lambda_{\mathrm{div}}$ & $0.55$ & \textsc{DUCS} \\
@@ -90,11 +135,11 @@ This supplementary document accompanying \textsc{EURYNOME} provides: (A)~complet
 \section{Anonymous Artifact and Reproduction}
 \label{sec:supp-artifact}
 
-The anonymous \textsc{EURYNOME} artifact (\url{https://anonymous.4open.science/r/EURYNOME-2027}) provides modular TypeScript runtime packages (\texttt{src/scg/}, \texttt{src/cdto/}, \texttt{src/ducs/}, \texttt{src/tools/\allowbreak eurynome-tools.ts}, and \texttt{demo/\allowbreak inspector.html}) alongside the multi-benchmark evaluation suite (\texttt{benchmarks/}).
+The anonymous \textsc{EURYNOME} artifact (\url{https://github.com/eurynome-anon-2027/EURYNOME}) provides modular TypeScript runtime packages (\texttt{src/scg/}, \texttt{src/cdto/}, \texttt{src/ducs/}, \texttt{src/tools/\allowbreak eurynome-tools.ts}, and \texttt{demo/\allowbreak inspector.html}) alongside \texttt{verify\_artifact.py} and the evaluation suite (\texttt{benchmarks/}):
 \begin{itemize}
-  \item \textbf{End-to-End Build and Verification}: Running \texttt{npm ci \&\& npm run typecheck \&\& npm test} executes $19$ deterministic verification suites validating AST/CFG/DFG dependence indexing, pre-patch failure witness certification, CoT--AST divergence auditing, Dirichlet-mean Lipschitz bounds, isolated side-git snapshot branching, MCP/LSP integration, and package installation.
-  \item \textbf{Interactive Counterfactual DAG Inspector}: Launching \texttt{eurynome --inspector --port 7878} starts the local browser-based Counterfactual Snapshot DAG and Carved-Oracle Inspector, streaming live branch simplex weights $\bar{p}_k$, witness pass matrices, and $\mathcal{D}_{\mathrm{div}}(\tau_k)$ diagnostics over Server-Sent Events.
-  \item \textbf{Deterministic Table and Figure Reproduction}: Executing \texttt{analyze\_stats.py}, \texttt{export\_latex\_tables.py}, and \texttt{plot\_figures.py} inside \texttt{benchmarks/} deterministically regenerates all $\TotalRuns$ trajectory summaries, pairwise hypothesis test tables, LaTeX macros, and vector PDF figures directly from raw JSONL logs.
+  \item \textbf{Zero-Key CPU Verifier and E2E Suite}: Running \texttt{python verify\_artifact.py} verifies SHA-256 checksums, variational bounds, Node.js core tests, and all $\TotalRuns$ trajectory records on CPU, while \texttt{npm ci \&\& npm run typecheck \&\& npm test} executes $19$ deterministic end-to-end verification suites.
+  \item \textbf{Interactive Counterfactual DAG Inspector}: Launching \texttt{eurynome --inspector --port 7878} starts the local browser-based Counterfactual Snapshot DAG and Carved-Oracle Inspector over Server-Sent Events.
+  \item \textbf{Deterministic Table and Figure Reproduction}: Executing \texttt{analyze\_stats.py}, \texttt{export\_latex\_tables.py}, and \texttt{plot\_figures.py} inside \texttt{benchmarks/} regenerates all trajectory summaries, statistical tables, LaTeX macros, and figures directly from raw JSONL logs.
 \end{itemize}
 
 \bibliographystyle{ACM-Reference-Format}
