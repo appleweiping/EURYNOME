@@ -18,7 +18,7 @@
 \providecommand{\algorithmautorefname}{Algorithm}
 
 \input{../shared/generated_macros.tex}
-\providecommand{\parhead}[1]{\paragraph{#1}}
+\providecommand{\parhead}[1]{\paragraph{#1.}}
 \emergencystretch=2.0em
 
 \acmConference[ICSE '27]{49th IEEE/ACM International Conference on Software Engineering}{April 2027}{Dublin, Ireland}
@@ -44,7 +44,7 @@ This supplementary document accompanying \textsc{EURYNOME} provides: (A)~formal 
 \section{Formal Statements, Complete Proofs, and Worked Trace}
 \label{sec:supp-proofs}
 
-All source code, frozen configurations, trajectory logs, and the standalone companion technical report (\texttt{EURYNOME\_\allowbreak Technical\_\allowbreak Report.pdf}) are archived in our anonymous artifact repository.\footnote{Anonymous artifact repository: \url{https://github.com/eurynome-anon-2027/EURYNOME}.} Algorithm~\ref{alg:eurynome} and the formal statements of Proposition~\ref{prop:prefix-cache}, Lemma~\ref{lem:monotonicity}, Theorem~\ref{thm:lipschitz}, and Theorem~\ref{thm:zero-regression} appear below for self-contained verification.
+All source code, frozen configurations, trajectory logs, and the standalone companion technical report (\texttt{EURYNOME\_\allowbreak Technical\_\allowbreak Report.pdf}) are archived in our anonymous artifact repository.\footnote{Anonymous artifact repository: \url{https://github.com/eurynome-anon-2027/EURYNOME}, containing modular TypeScript and Python source packages (\texttt{src/scg/}, \texttt{src/cdto/}, \texttt{src/ducs/}), benchmark task manifests, the Web Counterfactual DAG Inspector, \texttt{EURYNOME\_Technical\_Report.pdf}, and the pure-CPU verification suite (\texttt{verify\_artifact.py}).} Algorithm~\ref{alg:eurynome} and the formal statements of Proposition~\ref{prop:prefix-cache}, Lemma~\ref{lem:monotonicity}, Theorem~\ref{thm:lipschitz}, and Theorem~\ref{thm:zero-regression} appear below for self-contained verification.
 
 \input{../shared/algorithm_eurynome.tex}
 
